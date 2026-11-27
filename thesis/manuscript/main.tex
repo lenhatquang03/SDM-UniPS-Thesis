@@ -1,11 +1,17 @@
-\documentclass[a4paper,13pt,3p,twoside]{report}
+% Formatting rules for this document: thesis/FORMAT_RULES.md. Change them there first.
+% oneside, not the template's twoside: twoside mirrors the 3.5/2.5 cm margins on even pages,
+% so the text block jumped sideways from one page to the next.
+\documentclass[a4paper,oneside]{report}
 \usepackage{scrextend}
 \changefontsizes{13pt}
 \usepackage[utf8]{vietnam}
-\usepackage[top=2cm, bottom=2cm, left=3.5cm, right=2.5cm]{geometry}
+\usepackage[top=2cm, bottom=2cm, left=3.5cm, right=2.5cm, headheight=16pt]{geometry}
 \usepackage{xurl}
 \usepackage{appendix}
-\usepackage{babel}
+% English hyphenation. Plain \usepackage{babel} loaded the 'nil' language, which has no
+% hyphenation patterns, so no word was ever hyphenated: loose justified lines and overflows.
+% Vietnamese names (cover) need only the T5 glyphs from the vietnam package above.
+\usepackage[english]{babel}
 \usepackage{xcolor}
 \usepackage{outlines}
 \usepackage{graphicx} % Cho phép chèn hỉnh ảnh
@@ -17,7 +23,22 @@
 \usepackage{amssymb} % Bổ sung thêm kí hiệu về toán học
 \usepackage{amsbsy} % Hỗ trợ các kí hiệu in đậm
 \usepackage{times} % Chọn font Time New Romans
+% Math in Times too (newtxmath), so digits and letters in $...$ match the text around them.
+\usepackage{newtxmath}
+% Typewriter (file names, code): Inconsolata instead of Courier, which is about 20% wider and
+% pushed tables and directory listings past the margin. Inconsolata exists only in the T1
+% encoding, so \ttfamily switches to T1; code is ASCII, Vietnamese text stays in T5.
+\usepackage[T1,T5]{fontenc}
+\usepackage[varqu,scaled=0.9]{zi4}
+\makeatletter
+\DeclareRobustCommand\ttfamily{\not@math@alphabet\ttfamily\mathtt
+  \fontencoding{T1}\fontfamily{\ttdefault}\selectfont}
+\makeatother
 \usepackage{array} % Tạo bảng array
+\usepackage{tabularx} % bảng có cột tự giãn (thesis tables)
+\usepackage{booktabs} % horizontal rules only: \toprule, \midrule, \bottomrule
+\usepackage{fancyvrb} % code blocks
+\usepackage{dirtree}  % directory listings
 \usepackage{enumitem} % Cho phép thay đổi kí hiệu của list
 \usepackage{subfiles} % Chèn các file nhỏ, giúp chia các chapter ra nhiều file hơn
 \usepackage{titlesec} % Giúp chỉnh sửa các tiêu đề, đề mục như chương, phần,..
@@ -63,16 +84,16 @@
 % ===================================================
 
 
+% Page number bottom right on every numbered page (chapter openings use 'plain', the other
+% pages 'fancy', set at \pagenumbering{arabic}); running head = chapter, flush left.
 \fancypagestyle{plain}{%
 \fancyhf{} % clear all header and footer fields
-\fancyfoot[RO,RE]{\thepage} %RO=right odd, RE=right even
+\fancyfoot[R]{\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}}
 
-\setlength{\headheight}{10pt}
-
 \def \TITLE{GRADUATION THESIS}
-\def \AUTHOR{Trần Văn A}
+\def \AUTHOR{Lê Nhật Quang}
 
 % ===================================================
 \titleformat{\chapter}[hang]{\centering\bfseries}{CHAPTER \thechapter.\ }{0pt}{}[]
@@ -155,6 +176,58 @@
 \setlength{\parskip}{6pt}
 \setlength{\parindent}{15pt}
 
+% ---------- layout helpers shared by every chapter (thesis/FORMAT_RULES.md) ----------
+% Long file names cannot be hyphenated; let the justified line stretch instead of overflowing.
+\setlength{\emergencystretch}{2em}
+% Floats: allow more of a page to be figure/table before a float page is forced.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.75}
+% Captions: small, bold label; table captions above the table, figure captions below.
+\captionsetup{skip=6pt}
+\captionsetup[table]{position=top}
+% Tables: \small (set in each table), rows a little apart; md2tex.py sizes the columns.
+\renewcommand{\arraystretch}{1.15}
+% Lists (only when prose will not do): one style for the whole thesis, filled round bullets,
+% "1." numbers, no extra space between items.
+\setlist{itemsep=0pt, parsep=0pt, topsep=3pt}
+\setlist[itemize,1]{label=\textbullet}
+\setlist[enumerate,1]{label=\arabic*.}
+% Code blocks: \small typewriter, indented like a paragraph, never split across pages.
+\fvset{fontsize=\small, xleftmargin=\parindent, samepage=true}
+% Directory listings: dirtree, \small, names in typewriter, comments in roman aligned in one
+% column. md2tex.py writes \DTmeasure for every commented node, then \DTnode{level}{name}{comment}.
+% The column starts 1.5em after the longest name, but never past 55% of the width; a name that
+% reaches beyond that keeps its comment 1.5em after it. A comment too long for the space left
+% wraps inside its own column, ragged right.
+\makeatletter
+\renewcommand*\DTstyle{\ttfamily}
+\renewcommand*\DTstylecomment{\rmfamily}
+\newdimen\DTcol
+\newdimen\DT@w
+\newcommand\DTmeasure[2]{%
+  \settowidth\DT@w{\DTstyle #2}\advance\DT@w by #1\DT@all
+  \ifdim\DT@w>\DTcol \ifdim\DT@w<.55\linewidth \global\DTcol=\DT@w\fi\fi}
+\newcommand\DTnode[3]{%
+  \settowidth\DT@w{#2}\advance\DT@w by #1\DT@all
+  \ifdim\DT@w>\DTcol \advance\DT@w by 1.5em\else \DT@w=\dimexpr\DTcol+1.5em\relax\fi
+  \makebox[\dimexpr\DT@w-#1\DT@all\relax][l]{#2}%
+  \parbox[t]{\dimexpr\linewidth-\DT@w\relax}{\DTstylecomment\raggedright #3\strut}}
+\newenvironment{thesistree}
+  {\par\addvspace{4pt}\noindent\hspace*{\parindent}%
+   \begin{minipage}{\dimexpr\linewidth-\parindent\relax}%
+   \small\setstretch{1.05}\DTbaselineskip=\baselineskip\global\DTcol=\z@}
+  {\end{minipage}\par\addvspace{4pt}}
+\makeatother
+% List of Figures / Tables entries: "Figure 3.1" / "Table 3.1" in a fixed 5.5em box, the text
+% hanging after it, so every entry starts at the same place (the template's \numberline hack
+% overflowed its box). Must stay in the preamble: titletoc ignores these if set later.
+\titlecontents{figure}[5.5em]{\vspace{0.2cm}}%
+    {\contentslabel[Figure~\thecontentslabel]{5.5em}}{}{\titlerule*[0.3pc]{.}\contentspage}
+\titlecontents{table}[5.5em]{\vspace{0.2cm}}%
+    {\contentslabel[Table~\thecontentslabel]{5.5em}}{}{\titlerule*[0.3pc]{.}\contentspage}
+
 
 
 % =========================== BODY ===============
@@ -214,20 +287,17 @@
 \cleardoublepage
 
 \pagenumbering{roman}
+\pagestyle{plain} % roman page number bottom right on every front-matter page from here on
 %Tạo danh mục hình vẽ.
 \renewcommand{\listfigurename}{LIST OF FIGURES}
-{\let\oldnumberline\numberline
-\renewcommand{\numberline}{Figure~\oldnumberline}
-\listoffigures} 
+\listoffigures
 % \phantomsection\addcontentsline{toc}{section}{\numberline {} DANH MỤC HÌNH VẼ}
 \newpage
 
 
  %Tạo danh mục bảng biểu.
 \renewcommand{\listtablename}{LIST OF TABLES}
-{\let\oldnumberline\numberline
-\renewcommand{\numberline}{Table~\oldnumberline}
-\listoftables}
+\listoftables
 % \phantomsection\addcontentsline{toc}{section}{\numberline {} DANH MỤC BẢNG BIỂU}
 
 \glsaddall 
@@ -254,43 +324,51 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[RE, LO]{\leftmark}
-%\fancyhead[LE]{\rightmark}
-\fancyfoot[RE, LO]{\thepage}
+\fancyhead[L]{\leftmark}
+\fancyfoot[R]{\thepage}
 
 \chapter{INTRODUCTION}
+\label{chap:introduction}
 \subfile{Chapter/1_Introduction}
 
 \newpage
 \chapter{BACKGROUND AND LITERATURE REVIEW}
+\label{chap:background}
 \subfile{Chapter/2_Background_Literature_Review}
 
 \newpage
 \chapter{BASELINE AND EXPERIMENTAL FRAMEWORK}
+\label{chap:baseline}
 \subfile{Chapter/3_Baseline_Framework}
 
 \newpage
 \chapter{B1: WAVELET CONVOLUTION BACKBONE}
+\label{chap:b1}
 \subfile{Chapter/4_B1_WTConv}
 
 \newpage
 \chapter{B2: WAVELET-ENERGY SALIENCY SAMPLING}
+\label{chap:b2}
 \subfile{Chapter/5_B2_WESS}
 
 \newpage
 \chapter{C: CARRIER TOKENS AND DEFORMABLE ATTENTION}
+\label{chap:c}
 \subfile{Chapter/6_C_Carrier_DAT}
 
 \newpage
 \chapter{DECOUPLED CONTEXT/QUERY DECODER}
+\label{chap:decoupled}
 \subfile{Chapter/7_Decoupled_Decoder}
 
 \newpage
 \chapter{DISCUSSION}
+\label{chap:discussion}
 \subfile{Chapter/8_Discussion}
 
 \newpage
 \chapter{CONCLUSIONS}
+\label{chap:conclusions}
 \subfile{Chapter/9_Conclusions}
 
 % ===================================================
@@ -314,18 +392,22 @@
     {\titlerule*[0.3pc]{.}\contentspage} 
     
 \chapter{HYPERPARAMETERS}
+\label{app:hyperparameters-chap}
 \subfile{Chapter/Appendix_A_Hyperparameters}
 
 \newpage
 \chapter{PER-OBJECT DILIGENT RESULTS}
+\label{app:per-object}
 \subfile{Chapter/Appendix_B_PerObject}
 
 \newpage
 \chapter{DERIVATIONS FOR THE SAMPLING OBJECTIVE}
+\label{app:derivations}
 \subfile{Chapter/Appendix_C_Derivations}
 
 \newpage
 \chapter{PROBE PROTOCOLS AND TRAINING INFRASTRUCTURE}
+\label{app:infrastructure-chap}
 \subfile{Chapter/Appendix_D_Probes_Infrastructure}
 
 \end{document}

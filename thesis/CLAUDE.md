@@ -1,0 +1,48 @@
+# Thesis: working rules for Claude
+
+Loaded automatically for any work under `thesis/`. The format of the thesis is fixed and enforced
+by tools; every task that touches the drafts, the manuscript or the figures goes through them.
+
+## Runbooks (step-by-step, tag them in a request)
+- `runbooks/convert_draft.md`: convert drafts the author has checked to LaTeX, and report.
+- `runbooks/new_figure.md`: make a new figure (diagram, plot, image grid) and place it.
+
+## Before any thesis task
+- Read `FORMAT_RULES.md` (how the thesis looks, and which tool enforces each rule) and
+  `drafts/REVISION_RULES.md` (how text is written and revised, the author's voice).
+- The author's corrections are binding; anything unverifiable goes in a `> NOTE:` line.
+
+## Text
+- Write and edit **only** `drafts/*.md`, in the syntax of `drafts/README.md`. Never put
+  formatting (fonts, spacing, LaTeX layout) in a draft.
+- Never edit `manuscript/Chapter/*.tex` generated from a draft (they start with `% GENERATED`);
+  they are overwritten on every build. Layout lives in `manuscript/main.tex` only.
+- Build with `tools/build.sh [chapter]`. It runs, in order: the tool tests, the draft lint, the
+  conversion, LaTeX, and the build check. A task is finished only when the build exits 0:
+  no lint error, no `Overfull`, no font, margin or figure error.
+- `build.sh -f` (preview despite lint errors) is for showing work in progress, never for
+  delivering. `<!-- lint-ok: CODE -->` is for a proven false positive only; say so in the report.
+
+## Figures
+- Every figure is produced by a script in `figures_src/` built on `diagram.py` (primitives) and
+  `style.py` (fonts, sizes, colours, layout check). Start a new one from `figure_template.py`.
+- No `fontsize=`, colour codes or font names in figure scripts; no `fig.savefig`: use
+  `style.save` and end with `sys.exit(style.finish())`.
+- Install figures only with `tools/make_figures.sh` (register a new script in its `JOBS`). Never
+  copy figures into `manuscript/Figure/` by hand. A figure is done when its script prints
+  `[layout] ...: clean` and `check_build.py --figures` reports no error. Look at the rendered
+  figure too: the check proves nothing overlaps, not that the figure is clear.
+- Figure scripts need `$HOME/.conda/envs/thesis-env/bin/python` (matplotlib + Arial); data in
+  `$HOME/thesis_fig_data/`.
+
+## Changing a rule
+1. Change `FORMAT_RULES.md` first (and its section 14 if it departs from the template).
+2. Change the one place that applies it (`main.tex`, `tools/md2tex.py`, `figures_src/style.py`).
+3. Change or add the check (`tools/lint_drafts.py`, `tools/check_build.py`, `style.check_layout`)
+   and a test in `tools/test_format_tools.py`.
+4. Rebuild everything (`tools/make_figures.sh`, then `tools/build.sh`) and look at the result.
+
+## Environment
+- LaTeX builds locally (TeX Live, `latexmk`). The tools are stdlib Python; `tools/build.sh`
+  copies previews to `Desktop/thesis_documentation/`.
+- Do not run `sdm_unips/tests` locally (heavy torch tests); the thesis tools are light and safe.

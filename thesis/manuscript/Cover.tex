@@ -178,10 +178,11 @@ derivations for Section 5.3, probe protocols, training infrastructure (resuming,
 \section*{Status of experiments}
 \begin{table}[H]
 \centering
-\begin{tabular}{lll}
-\hline
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
 \textbf{Run} & \textbf{Content} & \textbf{Status} \\
-\hline
+\midrule
 A        & SDM-UniPS with GroupNorm fusion head            & done \\
 B1       & WTConv backbone (and a second training)         & done \\
 B2       & WESS, temperature and mixture sweep             & done \\
@@ -190,8 +191,8 @@ C        & Carrier tokens + deformable attention, uniform  & done \\
 C + WESS & Carrier tokens + deformable attention, WESS     & done \\
 Z        & Decoupled decoder (on B1), WESS with importance weights & November 2026 \\
 Y        & Decoupled decoder (on B1), learned sampler      & November 2026, conditional \\
-\hline
-\end{tabular}
+\bottomrule
+\end{tabularx}
 \end{table}
 
 \section*{Changes from the initial roadmap}

@@ -1,79 +1,85 @@
-# Revision rules
+# Writing and revision rules
 
-How revisions of the drafts in this folder are done. The text is the author's; a revision points
-out problems and proposes the smallest fix. It never replaces the author's writing with new writing.
+How the drafts in this folder are written and revised (strategy changed 2026-11-25 to meet the
+deadline). Claude writes most sections in the author's voice; the author reviews every section and
+has the final word on content, wording and claims.
 
-## 1. Keep the author's voice
-1. **Smallest change that fixes the problem.** Fix a wrong word, not the sentence; fix a sentence,
-   not the paragraph. If a sentence is correct and clear, leave it alone even if it could be phrased
-   differently.
-2. **Suggest, do not rewrite.** Each issue is reported as *location → problem → suggested fix*. The
-   author decides and applies the change. Files are edited directly only when the author asks for a
-   specific edit.
-3. **Keep the author's habits:** sentence length and rhythm, word choice, how paragraphs open and
-   close, how arguments are ordered. Do not "upgrade" vocabulary or add stylistic flourishes.
-4. **No new content.** If something is missing (a step in an argument, a definition, a number), the
-   revision says what is missing and asks; it does not write the missing passage.
-5. **Unclear passages are flagged, not rewritten.** The revision explains what a reader might
-   misunderstand; the author rewrites it.
-6. **Grammar is fixed directly and listed** (grammar, spelling, articles, agreement, punctuation,
-   contractions, broken sentences), so the author still sees each correction instead of receiving a
-   silently polished text.
+## 1. Roles and process
+1. **Claude writes, the author reviews.** For each section Claude writes the text directly in the
+   chapter's `.md` file, from the outline, the code, the logs, the run results and the handoff
+   notes. The author reads it and asks for changes; those changes are applied as given.
+2. **The author's corrections are binding** and also teach the voice: a phrase the author rewrites
+   or rejects is not used again.
+3. **Open points stay visible.** Anything that cannot be checked, any choice that changes the
+   content or the argument, and any claim the author should confirm is marked with a `> NOTE:` line
+   in the draft, not decided silently. Everything else is decided and reported, not asked.
+4. **Passages the author wrote are kept.** They are edited only under section 3 (language and
+   mechanics), not rewritten.
+5. **One section at a time**, in the order of `thesis_timeline.md`. Each round: write, report what
+   was written and what needs confirming, author reviews, apply changes.
 
-7. **Edits made directly when the author asks for a language pass.** Only these three kinds,
-   applied in the file; everything else stays a listed suggestion.
-   - **Tense.** Present for standing facts: what a dataset contains, what a method or model does,
-     what a table or figure shows. Past for what was done in this work: procedures, decisions,
-     training runs, measurements. One tense per action within a paragraph.
-   - **Transitions.** Add a connective where the link between two sentences or paragraphs is
-     missing, and replace one that states the wrong link (e.g. "However" with no contrast). Plain
-     connectives only (then, also, in contrast, as a result, finally); a transition never adds a
-     claim.
-   - **Synonyms.** Replace an ordinary word repeated in the same or the next sentence with a
-     synonym of exactly the same meaning. Technical terms are never varied (dataset and model
-     names, "scene", "pixel", "MAE", any term the thesis defines): for those, consistency beats
-     variety.
+## 2. The author's voice
+Derived from the author's own drafts (Datasets) and their messages. Write like this:
+- **First person plural**: "we made use of", "we decided", "we first randomly picked".
+- **Plain, direct sentences** of medium length, mixed with some longer ones that chain a few
+  clauses together (a reason, a condition and a consequence in one sentence). Not every sentence
+  is short and clean; an occasional long, slightly convoluted sentence is part of the voice.
+- **Practical motives, stated plainly**: "To avoid unnecessary technical decisions later on, we
+  decided to ..."; the reason comes in the same sentence as the decision.
+- **Concrete before abstract**: say what the thing is, then show it (a real file name, a real
+  object name in code font, a table, a directory tree), then explain.
+- **Connectives the author uses**: "In contrast", "Note that", "Then", "Finally", "In short",
+  "As a result", "As such", "Therefore", "because", "with respect to", "as regards" (written
+  without the "to", the grammatical form), "However" (only for a real contrast). "Simply" for
+  an easy step.
+- **Sections open by stating what is used or done**, not with background or motivation essays.
+- **Tables for inventories** (files, settings, counts), prose for reasoning.
+- **Modest claims**: report what the numbers show and no more; "reduces", not "removes", when the
+  data says reduces.
+- **Avoid what the author does not write**: ornate vocabulary ("delve", "crucial", "pivotal",
+  "leverage", "intricate"), rhetorical openings and closings, chains of "Furthermore/Moreover",
+  "not only ... but also", lists of three for rhythm, heavy em-dash use, summaries that repeat the
+  paragraph.
 
-8. **Tiny inaccuracies are fixed directly and listed with their source**: a wrong number, a wrong
-   term (e.g. "object" where "scene" is meant), a wrong verb (e.g. "scaled" for "divided"), a
-   claim narrowed by a word ("only"). Only when the correct value is verified in code, logs or
-   results. Anything unverified, anything that needs a new sentence of content, and anything that
-   changes the argument stays a listed suggestion for the author.
+## 3. Language and mechanics (applied directly, listed in the report)
+1. **Tense.** Present for standing facts: what a dataset contains, what a method or model does,
+   what a table or figure shows. Past for what was done in this work: procedures, decisions,
+   training runs, measurements. One tense per action within a paragraph.
+2. **Transitions.** Add a connective where the link between sentences or paragraphs is missing;
+   replace one that states the wrong link. A transition never adds a claim.
+3. **Synonyms.** Vary an ordinary word repeated in the same or the next sentence. Technical terms
+   are never varied (dataset and model names, "object", "pixel", "MAE", any defined term).
+4. **Grammar and spelling** are fixed directly (articles, agreement, punctuation, contractions,
+   broken sentences).
+5. **Terminology fixed by the author**: "object" (not "scene") for the training unit, i.e. one
+   object@material directory or one PolarPS placement.
+6. **Captions**: every table and figure gets a one-sentence descriptive caption (`Table: ...` above
+   a table; caption text in the `[FIGURE: ...]` placeholder). Captions describe, they do not
+   interpret.
+7. **Template mechanics**: every table, figure and equation is referred to in the text; lists
+   become prose or inline (i), (ii), (iii) enumerations; each chapter has an overview paragraph at
+   the start and a conclusion paragraph at the end. Typography (symbols in math, × for sizes,
+   number style, captions) follows `../FORMAT_RULES.md`.
 
-9. **Missing captions are generated directly.** Every table and figure without one gets a
-   one-sentence descriptive caption based on what it shows (`Table: ...` line above a table,
-   caption text in the `[FIGURE: ...]` placeholder). Captions describe, they do not interpret
-   results; the author may reword them.
+## 4. Accuracy
+- Every number and claim is checked against the code, logs, run results and handoff notes, and
+  the source is given in the report.
+- No overstated result. Pre-registered rules are reported as written, including their verdicts.
+- Chapter 3 once-only rule: 3.2 says what SDM-UniPS does; 3.3 says what this thesis built or
+  changed and only points back to 3.2.
+- Anything unverified is marked `> NOTE:` for the author, never stated as fact.
 
-10. **Template mechanics are done directly, without asking**: a reference in the text to every
-    table, figure and equation ("Table 3.1 summarizes ..."), short bullet lists turned into a
-    sentence or an inline (i), (ii), (iii) enumeration using the author's own words, and similar
-    formal requirements of the template.
-11. **Ask as little as possible.** Small decisions are made and reported, not asked. Questions are
-    kept for facts that cannot be checked and for choices that change the content or the argument.
-
-## 2. What a revision checks
-- **Accuracy:** every number and claim against the code, logs, run results and handoff notes, with
-  the source given for each correction.
-- **Argument:** claims supported by evidence; no overstated result; pre-registered rules reported as
-  written.
-- **Structure:** the outline, the once-only rule (Ch. 3), the template's requirements (overview and
-  conclusion paragraph per chapter, prose instead of bullets in the final text, every figure, table
-  and equation referred to in the text).
-- **Language:** as in rule 1.6.
-
-## 3. Plagiarism
-- Every idea, result, figure or definition taken from another work is cited. Citations are added at
-  conversion time; the revision flags any borrowed statement that names no source.
-- Text close to a source's wording is flagged. Either it becomes a marked quotation, or the author
-  rewrites it in their own words.
+## 5. Plagiarism
+- Every idea, result, figure or definition taken from another work is cited (citations are added
+  at conversion time from the names in the draft).
+- Text is written fresh, never close to a source's wording; direct quotations are marked as such.
 - Figures adapted from papers are credited in the caption ("adapted from [x]").
-- The author's own earlier reports (Project III, progress reports) are also sources: reused passages
+- The author's earlier reports (Project III, progress reports) are also sources: reused passages
   are rewritten or cited, per the university's rules on self-plagiarism.
 
-## 4. Authorship record
-- Drafts are committed to git as they are written (`thesis/drafts/`), so the history shows the text
-  developing in the author's hands. Commit before and after each revision round.
-- Check the university's policy on AI-assisted editing. If it asks for a disclosure, a short
-  statement in the front matter covers this workflow ("an AI assistant was used to review drafts
-  for accuracy and language and to typeset the document; all text was written by the author").
+## 6. Authorship record
+- Drafts are committed to git before and after each round (`thesis/drafts/`).
+- Check the university's policy on AI-assisted writing. Any disclosure must describe this workflow
+  accurately, e.g.: "An AI assistant drafted parts of the text from the author's experiments,
+  notes and outline, and typeset the document; the author reviewed, revised and approved all text
+  and is responsible for its content."
