@@ -138,6 +138,15 @@ class Text(unittest.TestCase):
         self.assertTrue(any('Figure 9.9' in w for w in md2tex.WARN))
 
 
+    def test_appendix_references_say_appendix(self):
+        folder = os.path.join(HERE, '..', 'drafts')
+        idx = md2tex.heading_index(folder)
+        self.assertEqual(idx['Hyperparameters'], ('Appendix', 'app:hyperparameters-chap'))
+        self.assertEqual(idx['Background and Literature Review'][0], 'Chapter')
+        tex = convert('See [[Hyperparameters]].\n', headings=idx)
+        self.assertIn(r'Appendix~\ref{app:hyperparameters-chap}', tex)
+
+
 class Lint(unittest.TestCase):
     def lint(self, md, name='3_test.md', floats=None, headings=None):
         d = tempfile.mkdtemp()

@@ -12,6 +12,7 @@ CITE = {
     'Ikehata 2023': 'ikehata2023sdmunips',
     'Ikehata 2023, code': 'ikehata2023code',
     'Liu 2022': 'liu2022convnext',
+    'MMSegmentation 2020': 'mmseg2020',
     'Xiao 2018': 'xiao2018upernet',
     'Zhao 2017': 'zhao2017pspnet',
     'Lin 2017': 'lin2017fpn',

@@ -77,7 +77,8 @@ def heading_index(folder):
             if line.startswith('# '):
                 t = line[2:].strip()
                 if t in CHAPTER_LABELS:
-                    idx[t] = ('Chapter', CHAPTER_LABELS[t])
+                    lab = CHAPTER_LABELS[t]
+                    idx[t] = ('Appendix' if lab.startswith('app:') else 'Chapter', lab)
             elif line.startswith('## ') or line.startswith('### '):
                 t = line.split(' ', 1)[1].strip()
                 idx.setdefault(t, ('Section', heading_label(t)))

@@ -31,7 +31,7 @@ How the result looks, and why, is fixed in `../FORMAT_RULES.md`.
 | Directory listing | a fenced code block, with `├──`/`└──`/`│` or two-space indentation; comments after `  #`. It becomes a drawn tree | see 3.1 Datasets |
 | Symbol, size | always math; × not x | `$K = 10$`, `$R = 512$`, `512 × 512` |
 | File name, path, code | backticks | `` `light_means.config` `` |
-| Cross-reference to a section or chapter | its exact heading in double brackets | `see [[Training Pipeline]]`, `in [[Background and Literature Review]]` |
+| Cross-reference to a section, chapter or appendix | its exact heading in double brackets (prints Section, Chapter or Appendix) | `see [[Training Pipeline]]`, `in [[Background and Literature Review]]` |
 | Cross-reference to a figure or table | `Figure`/`Table` + chapter.number, singular each time (any chapter) | `Figure 3.6 and Figure 3.7`, `Table A.1` |
 | Note to the reviewer (not thesis text) | a quote line starting with `NOTE:` | `> NOTE: check this number` |
 | Figure not made yet | a placeholder line describing it (framed box in the PDF, unnumbered) | `[FIGURE: data flow of the decoder]` |
