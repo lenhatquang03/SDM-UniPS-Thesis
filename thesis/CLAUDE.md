@@ -12,6 +12,12 @@ by tools; every task that touches the drafts, the manuscript or the figures goes
   `drafts/REVISION_RULES.md` (how text is written and revised, the author's voice).
 - The author's corrections are binding; anything unverifiable goes in a `> NOTE:` line.
 
+## Chapter digests (read before writing a chapter)
+- `digests/chapter_<N>.md` records what a finished chapter established: terms, markers, headings,
+  figure/table numbers, numbers, and review decisions. Before writing or revising any chapter, read
+  the digests of the chapters it builds on (every chapter after 3 builds on `digests/chapter_3.md`).
+- When a chapter is finished (author-reviewed and in format), write its digest in the same form.
+
 ## Text
 - Write and edit **only** `drafts/*.md`, in the syntax of `drafts/README.md`. Never put
   formatting (fonts, spacing, LaTeX layout) in a draft.
