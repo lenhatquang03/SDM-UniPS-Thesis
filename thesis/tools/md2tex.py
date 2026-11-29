@@ -549,9 +549,10 @@ def convert(md, chapter=None):
         if m:   # a figure that does not exist yet: visible, unnumbered, not in the List of Figures
             flush()
             WARN.append(f'figure placeholder (no file yet): {m.group(1)[:50]}')
-            out += [r'\begin{figure}[htbp]', r'\centering',
+            # not a float: a figure environment without \caption is an error under hypcap
+            out += [r'\begin{center}',
                     r'\fbox{\parbox{0.9\linewidth}{\centering\small\textbf{FIGURE PLACEHOLDER}\\ '
-                    + inline(m.group(1), True) + '}}', r'\end{figure}', '']
+                    + inline(m.group(1), True) + '}}', r'\end{center}', '']
             state['para'] = False
             i += 1; continue
         m = LIST_ITEM.match(l)

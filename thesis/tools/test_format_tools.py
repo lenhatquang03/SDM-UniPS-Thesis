@@ -119,6 +119,7 @@ class Text(unittest.TestCase):
         tex = convert('[FIGURE: data flow of the model]\n')
         self.assertIn('FIGURE PLACEHOLDER', tex)
         self.assertNotIn(r'\caption', tex)
+        self.assertNotIn(r'\begin{figure}', tex)   # hypcap: a figure float needs a caption
 
     def test_lists_quotes_comments_escaping(self):
         tex = body(convert('Intro:\n- first item\n- second `a_b` 50% & more\n\n1. one\n2. two\n'))
@@ -170,6 +171,10 @@ class Lint(unittest.TestCase):
         self.assertIn('E02', codes)
         codes, _ = self.lint(self.HEAD + "PolarPS's masks, i.e. the object's outline, and Model A.\n")
         self.assertNotIn('E02', codes)
+        codes, _ = self.lint(self.HEAD + 'At level $i$ it does three things: (i) splits, (ii) filters and (iv) adds.\n')
+        self.assertNotIn('E02', codes)
+        codes, _ = self.lint(self.HEAD + 'At level $i$ it splits (i), and then i grows.\n')
+        self.assertIn('E02', codes)
         codes, _ = self.lint(self.HEAD + 'Images of 512 x 512 pixels.\n')
         self.assertIn('E03', codes)
         codes, _ = self.lint(self.HEAD + 'We drew 2,048 pixels from 34921 objects.\n')

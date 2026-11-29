@@ -21,4 +21,7 @@ CITE = {
     'Loshchilov 2019': 'loshchilov2019adamw',
     'Hu 2024': 'hu2024minicpm',
     'Hoffmann 2022': 'hoffmann2022chinchilla',
+    'Finder 2024': 'finder2024wtconv',
+    'Shrivastava 2016': 'shrivastava2016ohem',
+    'Kirillov 2020': 'kirillov2020pointrend',
 }

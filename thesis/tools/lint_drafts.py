@@ -254,6 +254,9 @@ class Lint:
         for mm in re.finditer(r"(?<![\w\\/.@#'’-])([A-Za-z])(?![\w@#'’-])(?!\.\w)", m):
             ch = mm.group(1)
             before = m[:mm.start()].rstrip().split(' ')[-1] if m[:mm.start()].strip() else ''
+            # "(i)", "(v)", "(x)": inline enumerations, which FORMAT_RULES section 4 asks for
+            if m[mm.start() - 1:mm.start()] == '(' and m[mm.end():mm.end() + 1] == ')' and ch in 'ivx':
+                continue
             if ch in math_letters and before.lower() not in (
                     'model', 'variant', 'run', 'appendix', 'chapter', 'section', 'marker', 'phase', 'type'):
                 self.add(n, 'E02', f'symbol "{ch}" outside math: write ${ch}$', raw)

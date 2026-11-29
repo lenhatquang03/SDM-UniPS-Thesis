@@ -27,6 +27,7 @@ DATA="${THESIS_FIG_DATA:-$HOME/thesis_fig_data}"
 declare -A JOBS=(
   [datasets]="dataset_examples.py $DATA/samples $DATA/diligent/DiLiGenT/pmsData"
   [diagrams]="sdmunips_diagrams.py $DATA/samples"
+  [wtconv]="ch4_wtconv.py $HOME/runs"          # DiLiGenT results of A, B1, B2 (tau 1, lam 1)
 )
 
 PREVIEW="${THESIS_PREVIEW_DIR:-/mnt/c/Users/Quang/Desktop/thesis_documentation}/figures"

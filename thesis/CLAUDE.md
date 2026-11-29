@@ -11,12 +11,22 @@ by tools; every task that touches the drafts, the manuscript or the figures goes
 - Read `FORMAT_RULES.md` (how the thesis looks, and which tool enforces each rule) and
   `drafts/REVISION_RULES.md` (how text is written and revised, the author's voice).
 - The author's corrections are binding; anything unverifiable goes in a `> NOTE:` line.
+- The instructions in `guidelines/` (the university template, including each chapter's own
+  instructions in `guidelines/Chapter/*.tex`, e.g. Chapter 2 at most 10 pages) are binding. Never
+  drop or relax one, even on request; point out the conflict instead.
+- Whenever a rule or constraint is mentioned (to the author or in a file), state its source:
+  the file (and the quoted line where useful), e.g. `guidelines/Chapter/2_Literature_review.tex`.
 
 ## Chapter digests (read before writing a chapter)
 - `digests/chapter_<N>.md` records what a finished chapter established: terms, markers, headings,
   figure/table numbers, numbers, and review decisions. Before writing or revising any chapter, read
   the digests of the chapters it builds on (every chapter after 3 builds on `digests/chapter_3.md`).
 - When a chapter is finished (author-reviewed and in format), write its digest in the same form.
+
+## Background inventory
+- `background_inventory.md` lists every background concept the chapters rely on, for Chapter 2.
+  When writing any chapter, add a row (or your chapter to an existing row) for each concept the
+  chapter uses but does not define. Never delete another chapter's row.
 
 ## Text
 - Write and edit **only** `drafts/*.md`, in the syntax of `drafts/README.md`. Never put

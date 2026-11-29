@@ -61,6 +61,55 @@ Derived from the author's own drafts (Datasets) and their messages. Write like t
    the start and a conclusion paragraph at the end. Typography (symbols in math, × for sizes,
    number style, captions) follows `../FORMAT_RULES.md`.
 
+8. **Every sentence has a clear, named subject** (author, 2026-11-29). Do not start a sentence with
+   "It", "This" or "These" when the antecedent is an idea rather than one named thing, and do not
+   compress two comparisons into one clause. Bad: "It is also the receptive field of one layer,
+   whereas that of the whole backbone is larger, since ..."; good: "The numbers in Table 4.1
+   describe a single WTConv layer. The backbone as a whole sees a larger area, because ...".
+9. **Every number says what it counts and what it belongs to** (author, 2026-11-29). Name the layer,
+   model or quantity each number refers to, in the same sentence. Bad: "With three levels, for
+   example, this is 1600 weights against 300"; good: "the plain depthwise convolution would need a
+   $40 \times 40$ kernel with 1600 weights per channel, whereas the WTConv layer uses 325".
+10. **Avoid stock phrases that recur across chapters** (author, 2026-11-29), e.g. "The reason is
+   practical" (already used in Chapter 3). Give the reason directly in a plain sentence.
+
+## 3a. Chapter structure (author's review of Chapter 4, 2026-11-29; binding for every chapter)
+1. **Overview and conclusion last.** The overview paragraph at the start of a chapter and the
+   conclusion paragraph at its end are written only after all sections of the chapter are written
+   and reviewed. Until then the chapter has neither (the lint warning W06 is expected meanwhile).
+2. **Structure of the chapters that describe our changes** (Chapters 4–7; author, 2026-11-29;
+   Chapter 4 is the model, see `digests/chapter_4.md`). The overall flow and the logic behind it
+   are fixed, and so are the sub-sections of Results; everything else may be adapted to the
+   chapter.
+   1. **Motivation.** Start from photometric stereo, or directly from a limitation of SDM-UniPS
+      (or of the model the chapter builds on); propose our solution, what it is and why we use it;
+      then state intuitively what the answer to the chapter's question will tell us. Only
+      high-level information.
+   2. **How the proposed component works**, at a high level, with symbols only ($C$, $H$, $W$) and
+      no real shapes; it says that the concrete values come in the integration section.
+   3. **Integration** into the model (the true build-up), with the concrete tensor shapes realized:
+      input and output of the component (rule 3 below), a step-by-step walkthrough mirroring the
+      steps of the previous section, the parameter count, and any design choice the integration
+      requires.
+   4. **Training and comparison setup**, pointing back to Chapter 3 for everything shared.
+   5. **Results**, with these sub-sections, in this order: results on the synthetic test split;
+      results on DiLiGenT; per-object results on DiLiGenT; training cost.
+   Section labels are made from the heading text, so headings must be unique across the thesis:
+   every chapter names its variant in the headings of the setup and Results sections, as Chapter 4
+   does ("Training and Comparison Setup of B1", "Results of B1 on DiLiGenT", ...; in Chapter 5
+   "Results of B2 on DiLiGenT", and so on).
+3. **Real shapes at the boundaries of every new component** (author, 2026-11-29). For each component
+   we add or change, its input (the output of the previous model component) and its output (the
+   input of the next model component) are tracked with real tensor shapes, e.g. $(4K, 96, 64, 64)$.
+   Refer to the Chapter 3 section or table that already gives a shape (e.g. Table 3.4); re-derive
+   and state it where Chapter 3 does not. The section that explains how a component works uses
+   symbols ($C$, $H$, $W$) only; the real shapes go in the section that fits it into the model
+   (e.g. Chapter 4, Backbone Integration).
+4. **No overlapping tables or figures** (author, 2026-11-29). Never keep two tables or figures that
+   show the same information; merge them, or keep one and move what only the other had into prose.
+5. **Headings name the change**: a section title says, in meaning, what we change or introduce
+   (e.g. "From Depthwise to Wavelet Convolution"), not a claim about the old component.
+
 ## 4. Accuracy
 - Every number and claim is checked against the code, logs, run results and handoff notes, and
   the source is given in the report.

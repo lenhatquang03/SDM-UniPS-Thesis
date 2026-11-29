@@ -69,7 +69,7 @@ and 3.11 (blue background) and reuse the same names and shapes.
 - K = 10 images per training object; R = 512, G = 256, P = 2; m = 2048 decoded pixels.
 - Training: AdamW 1e-4, wd 0.05, effective batch 8 (2 × 4), clip 1.0, bf16, 432 steps/epoch;
   WSD: 5 warmup epochs, decay from step 56,592 over 8640 steps to 65,232 = 151 epochs, cosine to 1%.
-- Model A: 63.8M parameters, ~35M in the coarse branch; GroupNorm adds 6144; 27.6 h on one RTX 5090
+- Model A: 62.8M parameters (62,759,855, training log; 63.8M is B1), ~35M in the coarse branch; GroupNorm adds 6144; 27.6 h on one RTX 5090
   (~11 min/epoch); 0 skipped steps; all 13 parts non-zero gradient at all 6493 logged steps.
 - Evaluation: validation 1 fixed render, test 5 fixed renders, 2048 fixed uniform pixels each;
   DiLiGenT 10 objects × 10 trials at K ∈ {4, 8, 16}, seed 2024, normal-derived mask, no light-intensity

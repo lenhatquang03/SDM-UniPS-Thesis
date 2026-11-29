@@ -102,7 +102,10 @@ if [[ $# -ge 1 ]]; then
   n=$(pdfinfo build/main.pdf | awk '/^Pages:/{print $2}')
   first=""; last=""
   for ((p=1; p<=n; p++)); do
-    head=$(pdftotext -f $p -l $p -layout build/main.pdf - | grep -m1 -E '^\s*(CHAPTER|APPENDIX) [0-9A-D]+\.' | sed 's/^ *//' || true)
+    # only the first non-empty line: the running head, or the title on a chapter's opening page
+    # (a whole-page search also matches the "CHAPTER N." entries of the table of contents)
+    head=$(pdftotext -f $p -l $p -layout build/main.pdf - | grep -m1 -v '^\s*$' | sed 's/^ *//' \
+           | grep -E '^(CHAPTER|APPENDIX) [0-9A-D]+\.' || true)
     if [[ -n "$head" ]]; then
       if [[ "$head" =~ $start_pat ]]; then [[ -z "$first" ]] && first=$p; last=$p
       elif [[ -n "$first" ]]; then break; fi
@@ -113,7 +116,9 @@ if [[ $# -ge 1 ]]; then
   pages=()
   tmp=$(mktemp -d)
   for ((p=first; p<=last; p++)); do pdfseparate -f $p -l $p build/main.pdf "$tmp/p-$p.pdf" 2>/dev/null; pages+=("$tmp/p-$p.pdf"); done
-  pdfunite "${pages[@]}" "$out" 2>/dev/null; rm -rf "$tmp"
+  # pdfunite needs at least two inputs; a one-page chapter is copied as it is
+  if (( ${#pages[@]} == 1 )); then cp "${pages[0]}" "$out"; else pdfunite "${pages[@]}" "$out" 2>/dev/null; fi
+  rm -rf "$tmp"
   echo "== chapter $1 (PDF pages $first-$last): $out"
   echo "== conversion report"
   REPORT_ARGS=("$1"); [[ $OPEN -eq 1 ]] && REPORT_ARGS+=(--open)
