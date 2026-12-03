@@ -42,7 +42,8 @@ linted. Chapter 2 is written from it at the end.
 | Haar discrete wavelet transform | the four $2 \times 2$ filters, LL/LH/HL/HH sub-bands, orthonormality and exact inverse, multi-level cascade | Ch 4 Wavelet Convolution, Ch 5 energy map | Ch 4 [[Wavelet Convolution]] gives the four filters (Eq. 4.1), orthonormality and the cascade | eq + fig | Mallat 1989 | open |
 | Deformable attention | sampling offsets predicted per query, attention over sampled points | Ch 6 | — | eq | Zhu 2021 (Deformable DETR); Xia 2022 (DAT) | open |
 | Carrier tokens | a small set of tokens that summarize and relay global context | Ch 6 | — | para | Hatamizadeh 2023 (FasterViT) | open |
-| Bilinear interpolation | sampling a feature map at a continuous position | Ch 3 Sampling and interpolation | Ch 3 says what it does | para | — | open |
+| Morphological erosion | shrinking a binary mask by a structuring element (max-pooling of the complement) | Ch 5 [[Tensor Shapes of the Sampler]] | Ch 5 says what it does to the mask | para | — | open |
+| Bilinear interpolation | sampling a feature map at a continuous position | Ch 3 Sampling and interpolation; Ch 5 energy upsampling | Ch 3 says what it does | para | — | open |
 
 ## 3. Training and optimization
 | Topic | What to explain | Needed by | Explained inline | Depth | Candidate source | Status |
@@ -61,9 +62,9 @@ linted. Chapter 2 is written from it at the end.
 |---|---|---|---|---|---|---|
 | Dirichlet distribution | random convex weights | Ch 3 From Objects to Training Samples | Ch 3 uses it | para | — | open |
 | Hard-example and non-uniform sample selection | drawing training samples more often where the model errs: online hard example mining, PointRend's uncertain-point selection with a uniform share | Ch 5 [[Motivation: From Uniform to Wavelet-Energy Pixel Sampling]] | Ch 5 names both in one sentence | para | Shrivastava 2016; Kirillov 2020; Katharopoulos 2018 | open |
-| Softmax with temperature | $\tau$ controls concentration | Ch 5 sampler design | — | eq | — | open |
-| Sampling with and without replacement | multinomial draws; inclusion probabilities not proportional to $p$ when $p$ is peaked | Ch 5 | — | para | — | open |
+| Softmax with temperature | $\tau$ controls concentration | Ch 5 [[Wavelet-Energy Saliency Sampling]] | Ch 5 says what $\tau$ does (Equation (5.3)) | eq | — | open |
+| Sampling with and without replacement | multinomial draws; inclusion probabilities not proportional to $p$ when $p$ is peaked | Ch 5 [[Wavelet-Energy Saliency Sampling]] | Ch 5 explains the spill onto low-$p$ pixels in one paragraph | para | — | open |
 | Importance sampling and importance weights | unbiased estimate of a uniform mean under a non-uniform draw; weights $1/(n p_i)$; variance | Ch 5 analysis, Ch 7 | Ch 5 derives what it needs (Appendix C) | eq | Owen 2013; Katharopoulos 2018 | open |
-| Effective sample size | $1 / \sum p_i^2$ | Ch 5 | — | eq | Kish 1965 | open |
-| Rank correlation | Spearman's $\rho$ | Ch 5 premise validation | — | para | — | open |
+| Effective sample size | $1 / \sum p_i^2$ | Ch 5 [[Wavelet-Energy Saliency Sampling]] | Ch 5 defines it (Equation (5.4)) and its reading as a fraction | eq | Kish 1965 | open |
+| Rank correlation | Spearman's $\rho$; partial rank correlation | Ch 5 [[Where the Energy Is Taken]] | Ch 5 gives the partial correlation (Equation (5.7)) | para | — | open |
 | Paired comparison and standard error | paired differences over shared trials | Ch 3 Evaluation Protocol | Ch 3 explains it | — | — | covered in Ch 3 |

@@ -28,6 +28,7 @@ declare -A JOBS=(
   [datasets]="dataset_examples.py $DATA/samples $DATA/diligent/DiLiGenT/pmsData"
   [diagrams]="sdmunips_diagrams.py $DATA/samples"
   [wtconv]="ch4_wtconv.py $HOME/runs"          # DiLiGenT results of A, B1, B2 (tau 1, lam 1)
+  [wess]="ch5_wess.py $DATA/wess $HOME/runs"   # npz from ch5_wess_data.py / ch5_wess_sites_data.py; DiLiGenT results
 )
 
 PREVIEW="${THESIS_PREVIEW_DIR:-/mnt/c/Users/Quang/Desktop/thesis_documentation}/figures"

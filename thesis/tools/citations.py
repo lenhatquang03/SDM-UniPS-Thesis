@@ -24,4 +24,6 @@ CITE = {
     'Finder 2024': 'finder2024wtconv',
     'Shrivastava 2016': 'shrivastava2016ohem',
     'Kirillov 2020': 'kirillov2020pointrend',
+    'Kish 1965': 'kish1965survey',
+    'Katharopoulos 2018': 'katharopoulos2018notall',
 }

@@ -1,17 +1,459 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
 
-% Outline: thesis_outline.md, Ch 5 (RQ2).
-\section{Premise Validation}
-% TODO
-\section{Sampler Design}
-% TODO
-\section{Analysis of the Sampling Objective}
-\label{sec:sampling-objective}
-% TODO
-\section{Temperature and Mixture Sweep}
-% TODO
-\section{Diagnosis}
-% TODO
+This chapter describes and tests B2, the second of our modifications to SDM-UniPS, marked 2 in Figure~\ref{fig:sdmunips-overview}. B2 keeps the WTConv backbone of B1 and replaces only the rule that chooses the pixels decoded during training: instead of drawing them uniformly, it favours the pixels where the wavelet detail bands of the first WTConv layer have a high energy. We first explain why such a draw could help, describe how the sampler turns the energy into probabilities, and fit it into B1 with the real tensor shapes. Next, we check before training that the energy points at the shape of the surface and choose the temperature of the sampler, describe how B2 and four variants were trained, and compare them with B1 on the synthetic test split and on DiLiGenT. Finally, we look for the reason behind the result. In short, the energy map does point at the curved parts of the surfaces, but every variant that draws by it is less accurate than B1 on DiLiGenT, and the diagnosis traces this to the decoder of SDM-UniPS, in which a non-uniform draw changes the context of every drawn pixel.
+
+\section{Motivation: From Uniform to Wavelet-Energy Pixel Sampling}
+\label{sec:motivation-from-uniform-to-wavelet-energy-pixel-sampling}
+
+During training, SDM-UniPS decodes only $m = 2048$ pixels of each object, drawn uniformly at random from the pixels inside the mask (see Section~\ref{sec:training-pipeline}), and B1 keeps this sampling strategy unchanged. A uniform draw gives every pixel inside the mask the same chance of being decoded, so the 2048 pixels are spread over the object in proportion to area. In photometric stereo, however, the pixels of an object are not equally informative. On a smooth part of the surface the normal changes slowly, so neighbouring pixels have almost the same normal and the same shading, and many decoded pixels there tell the model nearly the same thing. In contrast, the pixels near creases, ridges and the boundaries of cast shadows are few, but there the normal or the shading changes quickly, and we expected these pixels to be the ones the model gets wrong most often. Since 2048 pixels are less than 1\% of the 262,144 pixels of a $512 \times 512$ image, a uniform draw decodes only a small number of such pixels per object at each step, and most of the budget goes to regions that the model may already predict well.
+
+To spend more of the budget where the shading changes, we replaced the uniform draw with a draw guided by the energy of the wavelet detail bands, and call the resulting model B2 and its sampler Wavelet-Energy Saliency Sampling (WESS). B2 keeps every layer of B1 and changes only the sampler, marked 2 in Figure~\ref{fig:sdmunips-overview}. The detail bands LH, HL and HH of the Haar transform are differences between neighbouring cells (see Section~\ref{sec:wavelet-convolution}): they are close to zero on a flat region and large at an edge, a crease or a shadow boundary, so their energy marks the places where the input changes quickly. Note that the detail bands respond to any such change, including painted texture and specular highlights, and not only to the shape of the surface; how closely the energy follows the shape is measured in Section~\ref{sec:pre-training-check-of-the-energy-map}. We chose this energy for two reasons. First, the first WTConv layer of B1 already computes the Haar transform of the features that come out of the stem, so the energy map needs no new parameters. Second, the sampler is used only during training, while validation, test and DiLiGenT are evaluated exactly as in Section~\ref{sec:eval-protocol}. B2 therefore has the same architecture and the same inference as B1, and any difference between the two models comes from which pixels were supervised during training. Drawing training samples more often where a model is likely to be wrong is a common idea, from mining hard examples when training object detectors~\cite{shrivastava2016ohem} to selecting uncertain points when training segmentation models~\cite{kirillov2020pointrend}. Like the point selection of PointRend~\cite{kirillov2020pointrend}, WESS keeps a share $\lambda$ of the draw uniform, so that every pixel of the object can still be drawn, and a temperature $\tau$ sets how strongly the rest of the draw concentrates on the pixels with a high energy.
+
+The question of this chapter is whether supervising the pixels where the observations change most, more often than the others, helps SDM-UniPS learn more accurate normals. If a uniform draw wastes part of its budget on regions that are easy to predict, B2 should be more accurate than B1, on the synthetic test split and on DiLiGenT, and its advantage should be largest on the most curved parts of the surfaces. Two properties of the training could work against this, and we keep both in mind for the rest of the chapter. First, a non-uniform draw changes what the training loss averages over: B2 is trained on a loss in which the pixels with a high energy count more often, while it is evaluated, like every other model, on pixels drawn uniformly. Second, the spatial-axis communication lets each decoded pixel attend to the other pixels drawn with it (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}), so a different draw changes not only how often a pixel is supervised but also the context in which it is predicted. We come back to both in Section~\ref{sec:diagnosis-of-b2}.
+
+\section{Wavelet-Energy Saliency Sampling}
+\label{sec:wavelet-energy-saliency-sampling}
+
+WESS replaces only the rule that chooses the $m$ decoded pixels of a training object; the network that decodes them and the loss stay exactly as in B1. For each object, WESS turns the detail bands of the first WTConv layer into one probability for every pixel inside the mask, in five steps: (i) the energy of the detail bands is computed for every cell of each of the $K$ images, (ii) the $K$ energy maps of the object are combined into one, (iii) the pixels inside the mask are split into a rim along the outline of the object and an interior, (iv) the energies of the interior pixels are turned into probabilities with a softmax and mixed with a uniform draw, while the rim keeps the uniform probability of Model A, and (v) $m$ pixels are drawn from these probabilities. Figure~\ref{fig:wess-steps} shows the five steps on three DiLiGenT objects, computed with the stem of the trained B2 ($\tau = 1$, $\lambda = 0.25$) and $K = 10$ of their images. Since the sampler only runs during training, the figure shows what it would draw if these objects were training objects. The steps below use symbols only. Section~\ref{sec:sampler-integration} describes where B1 provides the sub-bands and gives the concrete size of every map.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_wess_steps}
+\caption{The steps of WESS on the DiLiGenT objects Bear, Pot2 and Ball with the trained stem of B2 ($\tau = 1$, $\lambda = 0.25$): from left to right, one of the $K = 10$ input images, the combined energy map $E$, the rim (orange) and the interior (green), the probabilities $p_i$ on a logarithmic scale (brighter is higher), and the $m$ drawn pixels, coloured by region.}
+\label{fig:wess-steps}
+\end{figure}
+
+\textbf{Energy of the detail bands.} \textit{Input:} the sub-bands of one image, $(C, 4, h, w)$. \textit{Output:} its energy map $E_k$ of shape $(h, w)$, for image $k = 1, \dots, K$.
+
+The Haar transform of a feature map with $C$ channels gives, for every cell $(u, v)$, the three detail coefficients LH, HL and HH of each channel (see Section~\ref{sec:wavelet-convolution}). The energy of the cell is the length of the vector of all its detail coefficients,
+\begin{equation}
+E_k(u, v) = \sqrt{\sum_{c=1}^{C} \left( \mathrm{LH}_c(u, v)^2 + \mathrm{HL}_c(u, v)^2 + \mathrm{HH}_c(u, v)^2 \right)},
+\end{equation}
+where the LL band is left out because it holds the average of the $2 \times 2$ block of the cell rather than a change inside it. As a result, the energy $E_k(u, v)$ of Equation (5.1) is zero where all $C$ channels are constant over the block, and it grows with the differences inside the block, whichever their direction.
+
+\textbf{Combining the images of an object.} \textit{Input:} the $K$ energy maps $E_1, \dots, E_K$. \textit{Output:} one energy map $E$ of shape $(h, w)$ for the object.
+
+A crease or the edge of a cast shadow shows up only under some of the $K$ lights; under a light that shades it evenly, it produces no change at all. The mean over the $K$ images would therefore divide a strong response seen in one image by $K$. The maximum keeps such a response, but it would also let a single specular highlight decide the value of a cell. As a compromise, we took the mean of the two largest values of each cell,
+\begin{equation}
+E(u, v) = \frac{1}{2} \left( E_{(1)}(u, v) + E_{(2)}(u, v) \right),
+\end{equation}
+where $E_{(1)}(u, v)$ and $E_{(2)}(u, v)$ are the largest and the second largest of $E_1(u, v), \dots, E_K(u, v)$. Then, the map $E$ of Equation (5.2) is upsampled bilinearly to the resolution of the image. Let its values at the $N$ pixels inside the mask be the pixel energies $e_1, \dots, e_N$. Since one cell covers a block of several pixels, neighbouring pixels receive almost the same energy, so the draw can point at the neighbourhood of a crease but not at the crease pixel itself.
+
+\textbf{Rim and interior.} \textit{Input:} the mask. \textit{Output:} a split of the $N$ pixels inside the mask into the interior $\mathcal{I}$ of $N_I$ pixels and the rim $\mathcal{B}$ of $N_B$ pixels, with $N_I + N_B = N$.
+
+The backbone receives each image multiplied by the mask and concatenated with the mask itself (see Section~\ref{sec:pre-processing}), so the outline of the object is a sharp step in all four input channels. Its detail bands are therefore large along the whole outline, whatever the shape of the surface there, and a draw guided by them would spend a large share of its pixels on the outline; which is shown in Section~\ref{sec:pre-training-check-of-the-energy-map}. Sampling the outline more often does not need wavelets and is not what this chapter tests, so WESS keeps the outline out of the reallocation. The interior $\mathcal{I}$ consists of the cells of the energy map that lie completely inside the mask, shrunk further by an erosion of $q$ cells. The rim $\mathcal{B}$ consists of all other pixels inside the mask, i.e. a band about $1 + q$ cells wide along the outline: the cells that the outline crosses, and $q$ more.
+
+\textbf{Probabilities.} \textit{Input:} the pixel energies $e_i$ and the split into $\mathcal{I}$ and $\mathcal{B}$. \textit{Output:} one probability $p_i$ for each of the $N$ pixels inside the mask, summing to 1.
+
+First, the energies of the interior pixels are standardized, $z_i = (e_i - \bar{e}_I) / \sigma_I$ for $i \in \mathcal{I}$, where $\bar{e}_I$ and $\sigma_I$ are the mean and the standard deviation of the energy over the interior. The energy is computed from features that the network learns, so its scale changes during training; after the standardization, the temperature $\tau$ is measured in units of $\sigma_I$ and has the same meaning at every step and for every object. Then, the probabilities are
+\begin{equation}
+p_i = \begin{cases} \dfrac{1}{N}, & i \in \mathcal{B}, \\[2mm] \dfrac{N_I}{N} \left( \dfrac{\lambda}{N_I} + (1 - \lambda) \dfrac{\exp(z_i / \tau)}{\sum_{j \in \mathcal{I}} \exp(z_j / \tau)} \right), & i \in \mathcal{I}, \end{cases}
+\end{equation}
+where $\lambda \in [0, 1]$ is the uniform share. Each rim pixel keeps the probability $1/N$ of a uniform draw, so the rim as a whole receives $N_B / N$. The interior as a whole receives the rest, $N_I / N$, which is shared out among the interior pixels: a part $\lambda$ uniformly, and a part $1 - \lambda$ by a softmax of the standardized energies. The two parts of the rim and the interior add up to exactly 1, so nothing has to be renormalized. A small $\tau$ makes the softmax concentrate on the pixels with the highest energy, while a large $\tau$ makes it flatter. Note that the rim pixels take part neither in the statistics $\bar{e}_I$ and $\sigma_I$ nor in the softmax, so their large energies cannot squash the standardized energies of the interior, and the softmax runs over pixels inside the mask only, so no probability goes to the background.
+
+The probabilities of Equation (5.3) have three properties that the rest of the chapter relies on. First, the rim is drawn exactly as in Model A and B1, so any difference between B1 and B2 comes from how the interior share is redistributed among the interior pixels, and not from the outline. Second, with $\lambda = 1$, or in the limit of a large $\tau$, every pixel gets $p_i = 1/N$, which is the uniform draw of B1; B2 ($\tau = 1$, $\lambda = 1$) of Chapter 4 is this case. Third, since the softmax term is never negative, every interior pixel keeps $p_i \ge (N_I / N)(\lambda / N_I) = \lambda / N$. As long as $\lambda > 0$, WESS therefore changes how often a pixel inside the mask is supervised, but never whether it can be supervised at all. Of the $m$ drawn pixels, about $m N_B / N$ fall in the rim, $m \lambda N_I / N$ fall in the interior uniformly, and $m (1 - \lambda) N_I / N$ are directed by the energy.
+
+\textbf{Drawing the pixels.} Finally, $m$ pixels are drawn from the probabilities $p_i$ without replacement, as in Model A. Without replacement, a pixel with a high probability cannot be drawn twice, so when the probabilities are concentrated, the draws it would have taken go to pixels with lower probabilities instead, the rim included. The probabilities above are therefore exact, while the share of the drawn pixels that lands in the rim is slightly larger than $N_B / N$; the size of this effect is also given in Section~\ref{sec:pre-training-check-of-the-energy-map}.
+
+To describe how concentrated a set of probabilities is, we use the effective sample size~\cite{kish1965survey}
+\begin{equation}
+\mathrm{ESS} = \frac{1}{N \sum_{i=1}^{N} p_i^2},
+\end{equation}
+expressed as a fraction of the pixels inside the mask. A uniform draw has $\mathrm{ESS} = 1$, and a draw that spreads its probability evenly over a fraction $f$ of the pixels has $\mathrm{ESS} = f$. The ESS can therefore be read as the share of the object over which the draw effectively spreads, and we use Equation (5.4) throughout this chapter to compare different values of $\tau$ and $\lambda$.
+
+\section{Sampler Integration}
+\label{sec:sampler-integration}
+
+We fitted WESS into the training forward pass of B1 without changing any of its layers. Figure~\ref{fig:wess-integration} shows where the sampler reads from and where its output goes, with the shapes of one training sample ($K = 10$, $R = 512$, $G = 256$, so $P = 2$). The sampler starts from the raw level-1 sub-bands of the first WTConv layer of stage 1, of shape $(4K, 96, 4, 32, 32)$ (see Section~\ref{sec:tensor-shapes-in-a-stage-1-layer}), and it ends with the indices of the $m = 2048$ pixels to decode. These indices take the place of the uniform draw in the sampling and interpolation step of the decoder (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}), whose output keeps its shape $(2048, K, 259)$, so nothing after the sampler changes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_wess_integration}
+\caption{WESS in B2 for one training sample: a detached copy of the raw level-1 sub-bands of the first WTConv layer of stage 1, on the spatial-splitting path, is turned into the indices of the $m$ decoded pixels, which replace the uniform draw of the sampling and interpolation step; shapes per sample.}
+\label{fig:wess-integration}
+\end{figure}
+
+\subsection{Where the Energy Is Taken}
+\label{sec:where-the-energy-is-taken}
+
+The energy map could be computed from many places in B1: from the sub-bands of any WTConv layer, at any level of its cascade, or from the Haar transform of the input images themselves. To choose one, we compared nine candidate places, listed in Table~\ref{tab:the-nine-candidate-places-for-the-energy}, with a probe on the trained B1, before any of the B2 runs of this chapter was trained. The probe was first run on the B1 of the first training round, before the correction of Section~\ref{sec:baseline-correction}, and repeated on the corrected B1, which kept the same choice; Table~\ref{tab:the-nine-candidate-places-for-the-energy} reports the repeated run. Four candidates come from the first WTConv layer of stage 1, at level 1, 2 or 3 of its cascade or at all three levels combined, and one comes from the WTConv layer of the third block of stage 1, at level 1. The other four apply the Haar transform to the input images multiplied by the mask, with the same choice of levels; for these, the energy of each image was divided by its mean inside the mask before Equation (5.2), so that the brightness of an image could not decide which images count. When several levels are combined, their energies are added on the grid of the finest level, each coarser level being divided by the number of fine cells that one of its cells covers, so that no area is counted more than once. The probe renders the 431 objects of the validation split as in Section~\ref{sec:eval-protocol}, computes the energy map of every candidate and draws 2048 pixels from it with the sampler of Section~\ref{sec:wavelet-energy-saliency-sampling}, with the same rim and interior for every candidate. Since a more concentrated draw finds more curved pixels whatever its energy map, the candidates were compared at the same concentration: for each candidate, $\tau$ was chosen on a grid of 33 values between 0.1 and 20 so that the mean ESS over the 431 objects was 0.45, the ESS of the candidate at level 1 of the first layer at $\tau = 1$.
+
+The probe scores every candidate with quantities that are computed from the ground truth, so they do not depend on the model being trained. They rest on the curvature of the surface at each pixel, measured as the gradient magnitude of the ground-truth normal field $n = (n_x, n_y, n_z)$,
+\begin{equation}
+\kappa(u, v) = \sqrt{\sum_{c \in \{x, y, z\}} \left( \partial_u n_c(u, v) \right)^2 + \left( \partial_v n_c(u, v) \right)^2},
+\end{equation}
+where the derivatives are central differences. The curvature $\kappa$ of Equation (5.5) is zero on a plane and large at creases, edges and sharp bends. Since a central difference across the outline mixes the normal with the background, every quantity below is computed over $\Omega$, the mask eroded by about 4 pixels. The first quantity, the curvature tilt of a draw $S$, compares the mean curvature of the drawn pixels with that of the object,
+\begin{equation}
+\mathrm{tilt} = \frac{\frac{1}{|S \cap \Omega|} \sum_{i \in S \cap \Omega} \kappa_i}{\frac{1}{|\Omega|} \sum_{i \in \Omega} \kappa_i},
+\end{equation}
+so a tilt of 1 means that the drawn pixels are no more curved than the object on average; Table~\ref{tab:the-nine-candidate-places-for-the-energy} gives its median over the 431 objects, and higher is better. The second quantity, the albedo leakage, measures how much the energy follows changes of intensity that the curvature does not explain, such as painted texture. It is the Spearman rank correlation $\rho$, over the pixels of $\Omega$, between the energy $E$ and the gradient magnitude $G$ of the mean of the $K$ images, with the curvature held fixed,
+\begin{equation}
+\rho_{EG \cdot \kappa} = \frac{\rho_{EG} - \rho_{E\kappa}\, \rho_{G\kappa}}{\sqrt{\left(1 - \rho_{E\kappa}^2\right) \left(1 - \rho_{G\kappa}^2\right)}},
+\end{equation}
+and Table~\ref{tab:the-nine-candidate-places-for-the-energy} gives its median, lower being better. Third, each candidate has a null arm, in which the cells of its energy map are randomly permuted before the draw, which keeps the values of the energy but destroys their location, at the $\tau$ that gives the same ESS. The mean curvature tilt of the null arm must lie within $1 \pm 0.05$; otherwise the candidate would find curved pixels through something other than the location of its energy, and it is not valid. Finally, the probe measures how hard the drawn pixels are for B1. For one object, let $S$ be the 2048 pixels drawn by the sampler and $U$ a uniform draw of 2048 pixels from the same render. The MAE gain is the mean angular error of B1 on $S$ minus its error on $U$,
+\begin{equation}
+\Delta = \mathrm{MAE}_{\mathrm{B1}}(S) - \mathrm{MAE}_{\mathrm{B1}}(U),
+\end{equation}
+so $\Delta > 0$ means that the sampler picks pixels that B1 gets more wrong than average. The same quantity for the null arm, $\Delta_{\mathrm{null}}$, measures how much harder the drawn pixels become only because the draw is concentrated, wherever it lands, and the net MAE gain
+\begin{equation}
+\Delta_{\mathrm{net}} = \Delta - \Delta_{\mathrm{null}}
+\end{equation}
+keeps the part that comes from where the energy lies. Table~\ref{tab:the-nine-candidate-places-for-the-energy} gives the mean of $\Delta_{\mathrm{net}}$ (Equation (5.9)) over the 431 objects with its standard error; it was reported but never used to choose. The rule for choosing was written before the probe ran: another candidate replaces the one at level 1 of the first layer only if its curvature tilt (Equation (5.6)) is higher by at least 0.05, its albedo leakage (Equation (5.7)) is higher by at most 0.05, and its null arm is valid.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The nine candidate places for the energy map, compared on the trained B1 over the 431 validation objects at the same mean ESS of 0.45.}
+\label{tab:the-nine-candidate-places-for-the-energy}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{Place of the energy} & \begin{tabular}[b]{@{}l@{}}\textbf{Grid over}\\\textbf{the image}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Curvature}\\\textbf{tilt}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Albedo}\\\textbf{leakage}\end{tabular} & \begin{tabular}[b]{@{}l@{}}\textbf{Net MAE}\\\textbf{gain (°)}\end{tabular} \\
+\midrule
+Stage 1, first layer, level 1 (B2) & $64 \times 64$ & 1.244 & 0.267 & $+0.49 \pm 0.05$ \\
+Stage 1, third layer, level 1 & $64 \times 64$ & 1.223 & 0.278 & $+0.46 \pm 0.05$ \\
+Stage 1, first layer, level 2 & $32 \times 32$ & 1.136 & 0.073 & $+0.27 \pm 0.05$ \\
+Stage 1, first layer, level 3 & $16 \times 16$ & 1.051 & $-0.011$ & $+0.07 \pm 0.05$ \\
+Stage 1, first layer, levels 1 to 3 & $64 \times 64$ & 1.131 & 0.076 & $+0.29 \pm 0.04$ \\
+Input images, level 1 & $256 \times 256$ & 1.069 & 0.746 & $+0.05 \pm 0.03$ \\
+Input images, level 2 & $128 \times 128$ & 1.068 & 0.649 & $+0.06 \pm 0.03$ \\
+Input images, level 3 & $64 \times 64$ & 1.061 & 0.491 & $+0.03 \pm 0.03$ \\
+Input images, levels 1 to 3 & $256 \times 256$ & 1.062 & 0.606 & $+0.07 \pm 0.03$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every null arm was valid, with mean curvature tilts between 1.001 and 1.019, and no candidate passed the rule, so the energy is taken at level 1 of the first WTConv layer of stage 1. Table~\ref{tab:the-nine-candidate-places-for-the-energy} shows three more things. First, the learned stem matters: on the same $64 \times 64$ grid, the input images at level 3 reach a curvature tilt of only 1.061 against 1.244, follow painted texture almost twice as much (0.491 against 0.267), and give a net MAE gain about 16 times smaller. Second, the coarser levels of the first layer follow painted texture far less, but they also find curved pixels less well, since one coarse cell averages a crease with the flat surface around it. Third, the third layer of stage 1 is as good as the first, within the margin of the rule, so taking the energy deeper inside stage 1 does not help; the later stages were not tested. Note that the probe used the stem of the trained B1, whereas B2 trains its stem from random weights, so the comparison describes a trained stem and not necessarily the first epochs of B2.
+
+Figure~\ref{fig:wess-sites} shows the energy maps of three of these places on one object of hdlong-complexv1 and two DiLiGenT objects, next to the curvature $\kappa$ and the image gradient $G$ that the probe compares them with. On the mannequin head, which carries a painted leopard pattern on a smooth surface, the energy of the input images (Figure~\ref{fig:wess-sites}e) follows the spots almost as closely as the image gradient does (Figure~\ref{fig:wess-sites}c), whereas the energy at level 1 of stage 1 (Figure~\ref{fig:wess-sites}d) shows them only faintly; on Cow, the same holds for the painted collar and dots. The energy at level 2 of stage 1 (Figure~\ref{fig:wess-sites}f) hardly shows the paint at all, but its cells are too coarse to separate a crease from the surface around it. Note, however, that the albedo leakage of the chosen place is 0.267 and not zero, and that paint often lies on the shape itself. The leaf on Pot2, for example, is both raised and painted in another colour, and the energy at level 1 of stage 1 is high on it. Part of the curvature tilt in Table~\ref{tab:the-nine-candidate-places-for-the-energy} may therefore come from paint that happens to lie on curved parts of the surface, and the tilt alone cannot tell the two apart.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_wess_sites}
+\caption{Energy maps of three candidate places on the hdlong-complexv1 object mannequin-head-001@1K-Leopard\_skin-diffuse (its three renders, $K = 3$) and the DiLiGenT objects Cow and Pot2 ($K = 10$), computed with the stem of the trained B1: the input image, the curvature $\kappa$, the image gradient $G$, and the energy at level 1 of the first WTConv layer of stage 1 (the place used by B2), at level 3 of the input images and at level 2 of the same WTConv layer; each map is shown up to its 99th percentile inside the mask.}
+\label{fig:wess-sites}
+\end{figure}
+
+The result agrees with the two considerations behind the choice. First, an energy map is useful only if it locates a change precisely, so it should come from the finest map available. Level 1 of a stage-1 layer is that map: after merging, its cells cover $8 \times 8$ pixels of the image, against $16 \times 16$ pixels at level 2 and $32 \times 32$ at level 3, and the sub-bands of the later stages are coarser still, down to cells of $64 \times 64$ pixels at level 1 of stage 4. Second, the first layer is the closest to the images. Its input is the output of the stem, in which each cell depends on one $4 \times 4$ patch of its sub-tensor only, so a change in the image shows up in the cell where it occurs. Every block then mixes each cell with its neighbourhood, mainly through its WTConv layer, whose receptive field in stage 1 spans 40 cells (Table~\ref{tab:cascade-levels-and-shapes-of-the-wtconv-}), so the input of a later block depends on a wider area around each cell. The tie between the first and the third layer shows that, within stage 1, this mixing did not cost much in practice.
+
+We took the sub-bands raw, before the $5 \times 5$ kernels and the gains of the layer touch them: a hook, i.e. a function that PyTorch calls just before a layer runs, copies the input of the level-1 filtering. The filtered sub-bands would add two more learned operations between the images and the energy, among them gains that start at 0.1 and change during training (see Section~\ref{sec:wavelet-convolution}). Note that even the raw sub-bands are not a fixed function of the images. The stem in front of them, a $4 \times 4$ convolution with stride 4 followed by a LayerNorm, has 6432 learned parameters, so the energy map of an object changes at every optimizer step as the stem trains, and again at every epoch, since the $K$ images of an object are re-rendered (see Section~\ref{sec:objects-to-samples}). The standardization of Equation (5.3) removes a change of scale of the energy, but not a change of which pixels have the highest energy.
+
+In addition, the sub-bands are taken on the spatial-splitting path only. The backbone runs twice per sample, once on the $4K$ sub-tensors and once on the $K$ downsized images (see Section~\ref{sec:scale-invariant-spatial-light-feature-encoder}), and the hook is called both times. The downsized images were made by bilinear interpolation, which blends neighbouring pixels and therefore removes the very changes that the energy measures, whereas the sub-tensors keep every pixel. The sampler therefore keeps the copy made during the second call, on the sub-tensors, and checks that its first dimension is $4K$.
+
+\subsection{Tensor Shapes of the Sampler}
+\label{sec:tensor-shapes-of-the-sampler}
+
+We now give the steps of Section~\ref{sec:wavelet-energy-saliency-sampling} their concrete shapes for one training sample. The sampler runs separately for each object of a mini-batch.
+
+\textbf{Energy.} \textit{Input:} $(4K, 96, 4, 32, 32)$. \textit{Output:} $(4K, 32, 32)$.
+
+Equation (5.1) sums the squares of the LH, HL and HH coefficients over the $C = 96$ channels of every cell and takes the square root, so each of the $4K$ sub-tensors gets one energy map of $32 \times 32$ cells.
+
+\textbf{Merging the sub-tensors.} \textit{Input:} $(4K, 32, 32)$. \textit{Output:} $(K, 64, 64)$.
+
+The four maps of each image are interleaved in the same way as the fused maps when the global lighting context is built (see Merging in Section~\ref{sec:scale-invariant-spatial-light-feature-encoder}): cell $(u, v)$ of sub-tensor $(i, j)$ goes to cell $(2u + i, 2v + j)$. Each cell of the merged map stands for $8 \times 8$ pixels of the image. The energy is less precise than this grid suggests, however, as Figure~\ref{fig:wess-cells} shows for one block of $16 \times 16$ pixels. One cell of a sub-tensor results from a $2 \times 2$ Haar block of stem cells, each of which covers $4 \times 4$ pixels of the sub-tensor, so the cell covers $8 \times 8$ pixels of the sub-tensor. Since a sub-tensor keeps every other pixel of the image, these pixels are spread over $16 \times 16$ pixels of the image (Figure~\ref{fig:wess-cells}a). The cells $(u, v)$ of the four sub-tensors therefore describe almost the same $16 \times 16$ pixels, shifted by one pixel (Figure~\ref{fig:wess-cells}b), and the merge places them side by side as four cells of $8 \times 8$ pixels (Figure~\ref{fig:wess-cells}c). The energy map thus locates a change to within about 16 pixels.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_wess_cells}
+\caption{How one $16 \times 16$ block of the image becomes four cells of the merged energy map: the pixels of sub-tensor $(0, 0)$ and its $2 \times 2$ stem cells, the regions covered by cell $(u, v)$ of the four sub-tensors, and the four merged cells of $8 \times 8$ pixels.}
+\label{fig:wess-cells}
+\end{figure}
+
+As a result, WESS concentrates its draw on the neighbourhood of a crease rather than on the crease itself.
+
+\textbf{Combining the images of an object.} \textit{Input:} $(K, 64, 64)$. \textit{Output:} $(64, 64)$.
+
+Equation (5.2) keeps the mean of the two largest of the $K = 10$ values of each cell.
+
+\textbf{Pixel energies.} \textit{Input:} $(64, 64)$ and the mask $(1, 512, 512)$. \textit{Output:} $(N)$.
+
+The energy map is upsampled bilinearly to $512 \times 512$, the resolution at which the pixels are drawn, and read at the $N$ pixels inside the mask.
+
+\textbf{Rim and interior.} \textit{Input:} the mask $(1, 512, 512)$. \textit{Output:} the split of the $N$ pixels into $N_B$ rim pixels and $N_I$ interior pixels.
+
+The split is made on the grid of the energy map, since the strong energy along the outline is defined at that resolution. The mask is averaged over every cell of $8 \times 8$ pixels, only the cells that lie completely inside the object are kept, and the result is eroded by $q = 2$ cells and brought back to $512 \times 512$. The rim is therefore a band $1 + q = 3$ cells, i.e. 24 pixels, wide. The share of the rim depends only on the mask and on $q$, not on $\tau$, $\lambda$ or the weights of the model, so it is the same for every B2 variant. We measured it on the 431 objects of the validation split, rendered as in Section~\ref{sec:eval-protocol}, with the probe of Section~\ref{sec:pre-training-check-of-the-energy-map}: in a draw at $\tau = 3$, where the probabilities are almost uniform (ESS 0.935), the rim receives 37.9\% of the drawn pixels on average (median 33.5\%), which is close to its share $N_B / N$ of the pixels inside the mask. WESS therefore reallocates the draw over about 62\% of the object. When the interior of an object holds fewer than 256 pixels, as for very thin objects, its standardization would rest on too few pixels, so the object falls back to the uniform draw of B1; in the same probe, one of the 431 validation objects does.
+
+\textbf{Probabilities and draw.} \textit{Input:} the $N$ pixel energies. \textit{Output:} the indices of the $m = 2048$ drawn pixels.
+
+Equation (5.3) gives the $N$ probabilities, and 2048 indices are drawn from them without replacement, on the GPU and with the same random number generator as the uniform draw of B1. In expectation, the 2048 pixels split into $m N_B / N$ drawn uniformly in the rim, $m \lambda N_I / N$ drawn uniformly in the interior and $m (1 - \lambda) N_I / N$ directed by the energy (see Section~\ref{sec:wavelet-energy-saliency-sampling}), which depends on $\lambda$ and on the share of the rim but not on $\tau$. With the rim share measured above and $\lambda = 0.25$, the value of the main B2 run, this is 776, 318 and 954 pixels, i.e. 46.6\% of the draw directed by the energy; with $\lambda = 0$ it is 776, 0 and 1272 pixels. Note that the share directed by the energy cannot exceed the share of the interior, about 62\%, as long as the rim keeps the probability of a uniform draw. A larger share would have to take pixels from the rim, which would bring back the outline that the rim was introduced to exclude, or a narrower rim, which would let its energy leak into the interior.
+
+\subsection{Parameters and Evaluation Path of B2}
+\label{sec:parameters-and-evaluation-path-of-b2}
+
+The hook adds no parameter and no buffer to the network. B2 therefore has 63,835,535 parameters, exactly as many as B1 according to the training logs, and a checkpoint of B1 loads into B2 unchanged. The copy of the sub-bands is detached from the computation graph and the draw only selects indices, so no gradient flows through the sampler, and the stem is trained only through the loss of the decoded pixels, as in B1.
+
+The hook is active only in a training forward pass that draws its own pixels. In a validation or test pass, the network receives the fixed pixels of Section~\ref{sec:eval-protocol} instead, and on DiLiGenT it decodes every pixel inside the mask, so the sampler never runs. B2 is therefore evaluated on exactly the same images and pixels as Model A and B1, and its sampler can change only which pixels supervise the training.
+
+\section{Pre-training Check of the Energy Map}
+\label{sec:pre-training-check-of-the-energy-map}
+
+Before training B2, we used the probe of Section~\ref{sec:where-the-energy-is-taken} to check that the energy map points at the shape of the surface because of where its energy lies, and not merely because a concentrated draw finds curved pixels wherever it lands, and to choose the temperature $\tau$. All measurements were made on the 431 validation objects with the B1 of the first training round, before the correction of Section~\ref{sec:baseline-correction}.
+
+\subsection{Premise of the Energy Map}
+\label{sec:premise-of-the-energy-map}
+
+WESS rests on a premise with two parts: (i) the energy map is high where the surface bends, i.e. where the normal changes quickly, and (ii) the pixels it points at are harder for the model than the average pixel. Whether supervising these pixels more often then trains a better model is the question of the training runs; the first probe tested only the two parts of the premise. It used an earlier form of the sampler without the rim, in which Equation (5.3) treats every pixel inside the mask as an interior pixel, with $\lambda = 0.25$ and $\tau = 1$. Part (i) holds: for each object, we computed the Spearman rank correlation between the energy $E$ and the curvature $\kappa$ of Equation (5.5) over $\Omega$, and its median over the 431 objects is +0.46, positive for 98.6\% of them. Part (ii) holds as well: the MAE gain $\Delta$ of Equation (5.8) has a median of +0.79°, and it is positive for 79.6\% of the objects. We did not fix thresholds for these numbers before the probe ran, so they are a favourable exploration rather than a passed test.
+
+The same probe showed why we added the rim. Without it, the draw put 39.6\% of its pixels within about 4 pixels of the outline, where a uniform draw puts 8.5\%, because the outline has a high energy whatever the shape of the surface (see Section~\ref{sec:wavelet-energy-saliency-sampling}). The premise itself does not rest on the outline, however: objects whose draw lies more on the outline have a smaller MAE gain, not a larger one (rank correlation $-0.14$ across objects).
+
+\subsection{Shuffled-energy Control}
+\label{sec:shuffled-energy-control}
+
+A concentrated draw might find curved and difficult pixels simply because it is concentrated. To test this, we repeated the probe with the cells of each energy map randomly permuted before the draw, which keeps the values of the energy but destroys their location. Every quantity that measures geometry should then fall to its null value. Table~\ref{tab:the-shuffled-energy-control-on-the-first} lists these quantities with the bands written down before the control ran. As a check of the probe, both runs drew their uniform sets $U$ from the same random numbers, before the permutation; the errors of B1 on them were identical for all 431 objects, so the two runs saw the same data and their MAE gains can be compared directly.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The shuffled-energy control on the first-round B1: means over the 431 validation objects, against the null value and the band written down before the control ran; the two correlations are computed from the energy map alone and do not depend on $\tau$, so both columns show the same value.}
+\label{tab:the-shuffled-energy-control-on-the-first}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Quantity} & \textbf{Null and band} & \textbf{$\tau = 1$} & \textbf{$\tau = 2$} \\
+\midrule
+$\rho(E, \kappa)$ & $0 \pm 0.02$ & $-0.0076$ & $-0.0076$ \\
+Albedo leakage & $0 \pm 0.02$ & $-0.0013$ & $-0.0013$ \\
+Curvature tilt over the whole mask & $1 \pm 0.05$ & 1.0019 & 1.0026 \\
+Curvature tilt over $\Omega$ & $1 \pm 0.05$ & 1.0007 & 1.0003 \\
+Share in the top curvature decile & $0.10 \pm 0.02$ & 0.1004 & 0.1005 \\
+Share in $\Omega$ minus uniform share & $0 \pm 0.03$ & $-0.0011$ & $-0.0010$ \\
+MAE gain $\Delta_{\mathrm{null}}$ (°) & $0 \pm 0.15$ & $+0.162 \pm 0.037$ & $+0.059 \pm 0.025$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every geometric quantity falls inside its band: the correlation between energy and curvature drops from +0.43 to $-0.008$, and the curvature tilt to 1.0007, so the premise comes from where the energy lies. The MAE gain does not vanish, however. At $\tau = 1$, the shuffled draw still raises the error of B1 by $0.162 \pm 0.037$°, outside its band, so six of the seven quantities pass at $\tau = 1$, and all seven at $\tau = 2$. This leftover gain grows with the concentration of the draw: the shuffled draw has an ESS of 0.100 at $\tau = 1$, against 0.614 at $\tau = 2$, where the leftover is only +0.059°. A concentrated draw therefore costs accuracy wherever it lands, most likely because the spatial-axis communication (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}) gives the drawn pixels a poorer context when they come in clusters; we test this explanation in Section~\ref{sec:diagnosis-of-b2}. Note also that, at the same $\tau$, the shuffled draw is more concentrated than the real one (ESS 0.100 against 0.231), because upsampling a permuted map lowers its standard deviation, so the standardization of Equation (5.3) enlarges its peaks (Section~\ref{sec:concentration-of-a-shuffled-energy-map}).
+
+\subsection{Choice of the Temperature}
+\label{sec:choice-of-the-temperature}
+
+We chose $\tau$ from the probe alone, with the rim in place and $\lambda$ fixed at 0.25, so that each variant would need only one training. A smaller $\tau$ directs more of the draw to the pixels with a high energy, but it also concentrates the draw, and the shuffled control showed that concentration alone costs accuracy. We therefore compared $\tau \in \{0.5, 1, 1.5, 2, 3\}$ by the net MAE gain of Equation (5.9), with a shuffled draw at the same $\tau$ as the null arm, and wrote the rule before the grid ran: keep the values of $\tau$ with an ESS of at least 0.25 and an energy tilt of at least 1.15, and among them choose the one with the largest net gain, preferring the larger $\tau$ when two values lie within one standard error. The energy tilt is the mean energy of the drawn interior pixels divided by the mean energy of the interior, so it is 1 for a uniform draw. Table~\ref{tab:the-temperature-grid-of-the-sampler-with} gives the result.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The temperature grid of the sampler with the rim ($\lambda = 0.25$, $q = 2$) on the first-round B1: means over the 431 validation objects, with the shuffled draw at the same $\tau$ as the null arm.}
+\label{tab:the-temperature-grid-of-the-sampler-with}
+\begin{tabular}{@{}rrrrrll@{}}
+\toprule
+\textbf{$\tau$} & \textbf{ESS} & \textbf{Energy tilt} & \textbf{$\Delta$ (°)} & \textbf{$\Delta_{\mathrm{null}}$ (°)} & \textbf{$\Delta_{\mathrm{net}}$ (°)} & \textbf{Kept} \\
+\midrule
+0.5 & 0.109 & 2.545 & +0.825 & +0.254 & $+0.571 \pm 0.082$ & no (ESS) \\
+1 & 0.388 & 2.097 & +0.545 & +0.084 & $+0.461 \pm 0.063$ & yes \\
+1.5 & 0.665 & 1.668 & +0.336 & +0.050 & $+0.286 \pm 0.048$ & yes \\
+2 & 0.821 & 1.448 & +0.227 & +0.028 & $+0.198 \pm 0.038$ & yes \\
+3 & 0.935 & 1.260 & +0.120 & +0.003 & $+0.117 \pm 0.034$ & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The rule selected $\tau = 1$, and B2 was trained with $\tau = 1$ and $\lambda = 0.25$. In practice the ESS floor decided: the net gain falls steadily as $\tau$ grows, so the most concentrated $\tau$ above the floor always wins, and the floor of 0.25 was a judgment rather than a derived value. It excluded $\tau = 0.5$, whose ESS of 0.109 is almost that of the shuffled draw at $\tau = 1$ (0.100), where concentration alone made B1 worse by 0.162°, twice the noise threshold. The net gain of $\tau = 0.5$ is the largest in Table~\ref{tab:the-temperature-grid-of-the-sampler-with}, but it is measured at fixed weights, whereas a training run pays the cost of a concentrated draw at every step. Among the values above the floor, $\tau = 1$ is the most directed by the energy: its drawn interior pixels are 1.20 times as curved as the interior (median over objects), and its net gain is $+0.461 \pm 0.063$°. This net gain is conservative: at every $\tau$, the shuffled draw is more concentrated than the real one (ESS 0.162 against 0.388 at $\tau = 1$), so it overstates the cost of concentration. Estimating $\Delta_{\mathrm{null}}$ at the ESS of the real draw instead, by linear interpolation between the grid points, gives +0.059° and a net gain of +0.486°; we made this estimate after the selection, assuming that the cost of concentration depends on the ESS alone.
+
+On the corrected B1, $\tau = 1$ gives an ESS of 0.45, still above the floor; we did not repeat the grid. Since B2 trains its stem from random weights, on flipped images with a random normalization (see Section~\ref{sec:objects-to-samples}), how the sampler behaved during training is reported with the results.
+
+\section{Training and Comparison Setup of B2}
+\label{sec:training-and-comparison-setup-of-b2}
+
+Every B2 run was trained exactly like B1 (see Section~\ref{sec:hardware-settings}), from scratch and without interruption, and its learning rate matches that of B1 at all 6493 logged optimizer steps. Only B2 ($\tau = 2$, $\lambda = 0.25$) skipped an optimizer step, once: at step 54,174, the norm of its gradient was 233 times the median norm of the 200 applied steps before it, so the guard of Section~\ref{sec:training-pipeline} skipped that step. The other runs skipped none.
+
+Besides the run chosen in Section~\ref{sec:choice-of-the-temperature}, we trained four variants that change only $\tau$ or $\lambda$, listed in Table~\ref{tab:the-five-b2-runs-with-the-ess-that-the-p}. The rim, $q = 2$, and the mean of the two largest energies over the $K$ images are the same in all of them. The variants answer the question of the chapter from both sides: B2 ($\tau = 2$, $\lambda = 0.25$) concentrates the draw less, to see whether a milder reallocation keeps a benefit; B2 ($\tau = 0.5$, $\lambda = 0.25$) concentrates it much more, to see whether the cost of concentration found in Section~\ref{sec:shuffled-energy-control} also appears in training; and B2 ($\tau = 1$, $\lambda = 0$) removes the uniform share of the interior. The last variant, B2 ($\tau = 1$, $\lambda = 1$), draws uniformly through the code of the sampler and is the noise reference of Chapter 4. In the rest of this chapter, B2 without values means the main run, B2 ($\tau = 1$, $\lambda = 0.25$).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The five B2 runs, with the ESS that the probe of Section~\ref{sec:choice-of-the-temperature} measured for their sampler on the first-round B1.}
+\label{tab:the-five-b2-runs-with-the-ess-that-the-p}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.180\linewidth}rr>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.475\linewidth}@{}}
+\toprule
+\textbf{Run} & \textbf{$\tau$} & \textbf{$\lambda$} & \begin{tabular}[b]{@{}l@{}}\textbf{ESS in the}\\\textbf{probe}\end{tabular} & \textbf{Question} \\
+\midrule
+B2 (main) & 1 & 0.25 & 0.388 & does the chosen setting train a better model than B1? \\
+B2 ($\tau = 2$, $\lambda = 0.25$) & 2 & 0.25 & 0.821 & does a milder reallocation keep a benefit? \\
+B2 ($\tau = 0.5$, $\lambda = 0.25$) & 0.5 & 0.25 & 0.109 & does a very concentrated draw hurt? \\
+B2 ($\tau = 1$, $\lambda = 0$) & 1 & 0 & not measured & what does the uniform share of the interior do? \\
+B2 ($\tau = 1$, $\lambda = 1$) & 1 & 1 & 1.000 & noise reference: a uniform draw (Chapter 4) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Since B2 is built on B1, every B2 run is compared with B1, not with Model A. All runs were evaluated as described in Section~\ref{sec:eval-protocol}, and on DiLiGenT each B2 run is compared with B1 trial by trial. Note that the training loss of a B2 run cannot be compared with that of B1, since each run computes it on the pixels drawn by its own sampler, and WESS draws harder pixels on purpose; only the validation, test and DiLiGenT numbers are comparable. During training, every step also logged the ESS of the draw, the energy tilt of the interior and the share of the draw in the interior, averaged over each epoch, which show whether the sampler behaved in training as it did in the probe.
+
+\section{Results of B2}
+\label{sec:results-of-b2}
+
+This section compares the five B2 runs with B1, first on the synthetic splits, where we also check how the sampler behaved during training, then on DiLiGenT, as a whole and per object, and finally in training time.
+
+\subsection{Results of B2 on the Synthetic Test Split}
+\label{sec:results-of-b2-on-the-synthetic-test-split}
+
+Table~\ref{tab:the-ess-and-the-energy-tilt-of-the-inter} lists, for every run, the ESS and the energy tilt of the interior averaged over all training steps, and the validation and test results of the selected weights. The sampler kept the order of concentration that the probe predicted, from B2 ($\tau = 2$, $\lambda = 0.25$) with an ESS of 0.854 to B2 ($\tau = 0.5$, $\lambda = 0.25$) with 0.157, but it became less concentrated as the stem trained. In the main run, the ESS rose from 0.403 in the first epoch to 0.511 in the last, and the energy tilt fell from 2.14 to 1.68, so the draw moved slowly towards a uniform one, as anticipated in Section~\ref{sec:where-the-energy-is-taken}. Its share of the draw in the interior, 0.626 on average, stayed within one point of that of the uniform draw of B2 ($\tau = 1$, $\lambda = 1$), 0.634, so the rim kept the rate of a uniform draw during training as well.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The ESS and the energy tilt of the interior averaged over training, and the validation and test results of B1 and the five B2 runs, ordered by ESS, with the best value of each result column in bold.}
+\label{tab:the-ess-and-the-energy-tilt-of-the-inter}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.124\linewidth}rrrrrr@{}}
+\toprule
+\textbf{Run} & \textbf{ESS} & \begin{tabular}[b]{@{}r@{}}\textbf{Energy}\\\textbf{tilt}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Validation}\\\textbf{loss}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Validation MAE}\\\textbf{(°)}\end{tabular} & \textbf{Test loss} & \begin{tabular}[b]{@{}r@{}}\textbf{Test MAE}\\\textbf{(°)}\end{tabular} \\
+\midrule
+B1 & --- & --- & 0.02733 & 6.409 & 0.02560 & 6.247 \\
+B2 ($\tau = 1$, $\lambda = 1$) & 1.000 & 1.000 & 0.02707 & 6.358 & 0.02562 & 6.251 \\
+B2 ($\tau = 2$, $\lambda = 0.25$) & 0.854 & 1.333 & \textbf{0.02657} & \textbf{6.319} & \textbf{0.02498} & \textbf{6.206} \\
+B2 & 0.483 & 1.764 & 0.02700 & 6.437 & 0.02527 & 6.279 \\
+B2 ($\tau = 1$, $\lambda = 0$) & 0.368 & 2.018 & 0.02729 & 6.528 & 0.02606 & 6.417 \\
+B2 ($\tau = 0.5$, $\lambda = 0.25$) & 0.157 & 2.156 & 0.02835 & 6.665 & 0.02681 & 6.508 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the test split, the MAE grows as the draw concentrates: 6.206° at an ESS of 0.854, 6.279° at 0.483, 6.417° at 0.368 and 6.508° at 0.157. Only the mildest variant, B2 ($\tau = 2$, $\lambda = 0.25$), is more accurate than B1, with a test MAE 0.041° lower, about ten times the difference between the two trainings of the B1 configuration (0.004°), and a validation loss 2.8\% lower. The main run gives a mixed picture. Its losses are lower than those of B1, by 1.2\% on the validation split and 1.3\% on the test split, but its MAE is higher, by 0.028° and 0.032°. Since the loss of a pixel is $2 - 2\cos\theta$, which grows roughly with the square of the angular error $\theta$, it weighs large errors more than the MAE does, so a lower loss together with a higher MAE means that the errors of B2 are less spread: fewer large errors, but more moderate ones. This agrees with a draw that supervises the difficult pixels more often and the easy ones less often, which Section~\ref{sec:diagnosis-of-b2} examines. B2 ($\tau = 1$, $\lambda = 0$) and B2 ($\tau = 0.5$, $\lambda = 0.25$) are worse than B1 on all four numbers.
+
+\subsection{Results of B2 on DiLiGenT}
+\label{sec:results-of-b2-on-diligent}
+
+Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag} gives the paired difference of every B2 run against B1 on DiLiGenT at the three values of $K$. No run that draws by the energy is more accurate than B1 at any $K$. The main run is less accurate at every $K$, with a mean MAE of 9.96° at $K = 16$ against 9.54° for B1, and paired differences of $0.315 \pm 0.085$°, $0.367 \pm 0.085$° and $0.418 \pm 0.078$° at $K = 4$, 8 and 16; at $K = 16$, the difference is five times the noise threshold and B2 is worse in 69 of the 100 trials. B2 is even less accurate than Model A at every $K$, by $0.176 \pm 0.056$° at $K = 16$, so the sampler undoes the advantage that WTConv brought in Chapter 4.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Paired MAE difference (°) of every B2 run against B1 on DiLiGenT at each $K$, with its standard error over the 10 objects $\times$ 10 trials; a positive difference means less accurate than B1.}
+\label{tab:paired-mae-difference-of-every-b2-run-ag}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Run} & \textbf{$K = 4$} & \textbf{$K = 8$} & \textbf{$K = 16$} \\
+\midrule
+B2 ($\tau = 1$, $\lambda = 1$) & $-0.125 \pm 0.078$ & $+0.048 \pm 0.049$ & $+0.076 \pm 0.049$ \\
+B2 ($\tau = 2$, $\lambda = 0.25$) & $+0.019 \pm 0.091$ & $+0.198 \pm 0.062$ & $+0.268 \pm 0.049$ \\
+B2 & $+0.315 \pm 0.085$ & $+0.367 \pm 0.085$ & $+0.418 \pm 0.078$ \\
+B2 ($\tau = 1$, $\lambda = 0$) & $+0.193 \pm 0.090$ & $+0.123 \pm 0.083$ & $+0.126 \pm 0.073$ \\
+B2 ($\tau = 0.5$, $\lambda = 0.25$) & $+0.611 \pm 0.098$ & $+0.682 \pm 0.096$ & $+0.771 \pm 0.096$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The loss grows with the concentration of the draw. At $K = 16$, B2 ($\tau = 2$, $\lambda = 0.25$) is less accurate than B1 by 0.268°, the main run by 0.418° and B2 ($\tau = 0.5$, $\lambda = 0.25$), the most concentrated, by 0.771°, worse in 81 of the 100 trials. Only B2 ($\tau = 1$, $\lambda = 0$) breaks this order: its draw is more concentrated than that of the main run, but it is less accurate than B1 by only 0.126° at $K = 16$, for a reason that the per-object results below make clear. Note also that the mildest variant, which is the most accurate model on the synthetic test split, is less accurate than B1 on DiLiGenT at $K = 8$ and 16, so the small advantage on synthetic data does not carry over to real objects.
+
+\subsection{Per-object Results of B2 on DiLiGenT}
+\label{sec:per-object-results-of-b2-on-diligent}
+
+Figure~\ref{fig:b2-objects} breaks the paired difference at $K = 16$ down into the ten objects, for B2 and for the noise reference B2 ($\tau = 1$, $\lambda = 1$). The noise reference itself moves by up to 0.82° on single objects, so a per-object difference of B2 counts only where it clearly exceeds that of the reference. On Harvest and Pot2, for example, B2 is less accurate than B1 by 0.74° and 0.82°, but so is the reference, by 0.81° and 0.82°, so these two losses are noise of training rather than an effect of WESS. On Ball, in contrast, B2 is less accurate by $2.20 \pm 0.09$° while the reference is more accurate by 0.23°, and the loss on Ball grows with the concentration of the draw: +0.06° for B2 ($\tau = 2$, $\lambda = 0.25$), +2.20° for the main run and +3.15° for B2 ($\tau = 0.5$, $\lambda = 0.25$). The third row of Figure~\ref{fig:wess-steps} shows why Ball is special. Ball is a smooth sphere without any crease, so its energy map is high only at the specular highlights, and the sampler concentrates almost its whole energy-directed draw on a few cells there (ESS 0.019 for this render), leaving the rest of the sphere rarely supervised. On objects of this kind, WESS follows the highlights, not the shape.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_b2_objects}
+\caption{Paired MAE difference against B1 on each DiLiGenT object at $K = 16$, for B2 and for the noise reference B2 ($\tau = 1$, $\lambda = 1$), with error bars of $\pm$ one paired standard error over the 10 trials and the noise threshold of $\pm 0.08$° shaded (positive means less accurate than B1).}
+\label{fig:b2-objects}
+\end{figure}
+
+Ball also explains the exception of the previous section. Without Ball, a check we made after seeing Figure~\ref{fig:b2-objects}, B2 ($\tau = 1$, $\lambda = 0$) is as accurate as B1 ($-0.034 \pm 0.060$°), so its whole loss on DiLiGenT comes from Ball (+1.56°). The main run, in contrast, stays less accurate than B1 without Ball, by $0.220 \pm 0.055$°, twice the difference of the noise reference on the same nine objects (0.110°), with clear losses on Cat (+0.63°) and Reading (+0.57°) and a gain on Cow ($-0.58$°). Ball therefore accounts for about half of the loss of the main run at $K = 16$, but not for all of it.
+
+\subsection{Training Cost of B2}
+\label{sec:training-cost-of-b2}
+
+The sampler adds no parameters and costs little time. On the same RTX 5090, the main run took 34.2 hours, against 33.7 hours for B1, i.e. 13.6 minutes per epoch against 13.4, and the other B2 runs took between 33.5 and 34.1 hours. B2 ($\tau = 1$, $\lambda = 1$), which computes the energy map and the rim at every step like the other runs and only skips the softmax, took 33.5 hours, slightly less than B1, so the extra cost of WESS, at most about 2\% of the training time, is close to the variation between runs.
+
+\section{Diagnosis of B2}
+\label{sec:diagnosis-of-b2}
+
+The premise of WESS held before training, yet every B2 run that draws by the energy is less accurate than B1 on DiLiGenT, and the more concentrated the draw, the larger the loss. This section launches an inspection as to why, in four steps: (i) whether B2 is at least better on the curved pixels it was meant to favour, (ii) what the sampler actually optimizes, which gives two hypotheses, (iii) a training run that removes the first of them, and (iv) a probe of the gradients that measures the second.
+
+\subsection{Accuracy of B2 by Curvature}
+\label{sec:accuracy-of-b2-by-curvature}
+
+The motivation of the chapter predicted that the advantage of B2 would be largest on the most curved parts of the surfaces (see Section~\ref{sec:motivation-from-uniform-to-wavelet-energy-pixel-sampling}). To test this, we split the pixels of each DiLiGenT object into ten deciles of the curvature $\kappa$ of Equation (5.5), computed on the mask eroded by about 4 pixels, and compared the MAE of B2 and B1 within each decile at $K = 16$, over the same 100 trials. The rule was fixed before the probe ran: the claim that B2 focuses on creases is supported only if, in the most curved decile, B2 is more accurate than B1 by more than the difference between the noise reference and B1 in that decile, and by more than two standard errors.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_b2_deciles}
+\caption{Paired MAE difference against B1 within each decile of the curvature $\kappa$ of the DiLiGenT objects at $K = 16$, for B2 and for the noise reference B2 ($\tau = 1$, $\lambda = 1$), with error bars of $\pm$ one paired standard error over the 100 trials (positive means less accurate than B1).}
+\label{fig:b2-deciles}
+\end{figure}
+
+The claim is not supported. Figure~\ref{fig:b2-deciles} shows the result: in the most curved decile, B2 and B1 are equally accurate ($-0.032 \pm 0.024$°), a smaller difference than that of the noise reference in the same decile ($-0.167$°), whereas in the eight flattest deciles, which hold 80\% of the pixels, B2 is less accurate by 0.46° to 0.67°. Against its own uniform twin, the noise reference, B2 is worse in every decile, by 0.59° in the flattest and still by 0.13° in the most curved. Note also that the noise reference differs from B1 by up to 0.25° in single deciles, in opposite directions for flat and curved pixels, so the noise of training within a decile is much larger than the 0.08° of a whole object.
+
+The deciles also settle the inference of Section~\ref{sec:results-of-b2-on-the-synthetic-test-split}, where a lower loss together with a higher MAE suggested that the errors of B2 are less spread. They are: not only did B2 fail to reduce the largest errors of B1, which sit in the most curved decile (13.5° for B1), it also increased the errors on the flat pixels, which narrows the spread from below. In short, WESS took supervision away from the flat parts of the surface without gaining anything on the curved ones.
+
+\subsection{Training Objective of B2}
+\label{sec:training-objective-of-b2}
+
+To see why, we compare what the sampler optimizes with what the evaluation measures; Section C.2 of Appendix~\ref{app:derivations} gives the derivations. For one object, a training step draws $m$ pixels $s_1, \dots, s_m$. Each $s_k$ is a random pixel index with $P(s_k = i) = p_i$, the probability of Equation (5.3), and the loss of the step is the mean $L_{\mathrm{B2}} = \frac{1}{m} \sum_k \mathcal{L}_{s_k}$, where $\mathcal{L}_i = \lVert \hat{n}_i - n_i \rVert^2$ is the loss of pixel $i$ (see Section~\ref{sec:training-pipeline}). For a given object, render and set of network weights, only the identity of the drawn pixels is random. If the loss of each pixel were a fixed number and the draws were independent, each term would take the value $\mathcal{L}_i$ with probability $p_i$, so the expected training loss and the quantity that the evaluation estimates, in which every pixel inside the mask counts equally, would be
+\begin{equation}
+\mathrm{E}\left[L_{\mathrm{B2}}\right] = \sum_{i=1}^{N} p_i\, \mathcal{L}_i, \qquad L_{\mathrm{eval}} = \frac{1}{N} \sum_{i=1}^{N} \mathcal{L}_i.
+\end{equation}
+
+Note that B2 draws without replacement, so within one step a pixel enters the loss at most once. What $p_i$ changes is the number of steps in which a pixel enters the loss: over the course of training, a pixel with a high energy is supervised more often than a flat one, and Equation (5.10) holds only approximately, since a pixel cannot be drawn twice even when its $p_i$ is high. Equation (5.10) describes a shifted target: training weights the pixels with a high energy more than the evaluation does. This is the intended effect of WESS, but it can also cost accuracy if the network, with its limited capacity, gives up the flat pixels to fit the curved ones. It is our first hypothesis.
+
+Equation (5.10) is misleading, however, because the loss of a pixel is not a fixed number. The spatial-axis communication lets every drawn pixel attend to the others (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}), so the prediction, and therefore the loss, of pixel $s_k$ depends on the $m - 1$ other drawn pixels, $S_{-k}$. Writing $\mathcal{L}_i(i, S_{-k})$ for the loss of pixel $i$ decoded together with $S_{-k}$, the two quantities of Equation (5.10) are in fact
+\begin{equation}
+\mathrm{E}\left[L_{\mathrm{B2}}\right] = \sum_{i=1}^{N} p_i\, \mathrm{E}_{S_{-k} \sim p}\left[\mathcal{L}_i(i, S_{-k})\right], \qquad L_{\mathrm{eval}} = \frac{1}{N} \sum_{i=1}^{N} \mathrm{E}_{S_{-k} \sim u}\left[\mathcal{L}_i(i, S_{-k})\right],
+\end{equation}
+where the inner expectations average over the companions of pixel $i$, drawn from the distribution $p$ of the sampler in training and from the uniform distribution $u$ in evaluation, whose decoded pixels are drawn uniformly (validation and test) or grouped after a uniform shuffle (DiLiGenT). Section C.2 shows that the difference between the two splits into two terms,
+\begin{equation}
+\mathrm{E}\left[L_{\mathrm{B2}}\right] - L_{\mathrm{eval}} = \underbrace{\sum_{i=1}^{N} \left(p_i - \frac{1}{N}\right) \mathrm{E}_{p}\left[\mathcal{L}_i\right]}_{(\mathrm{A})} + \underbrace{\frac{1}{N} \sum_{i=1}^{N} \left(\mathrm{E}_{p}\left[\mathcal{L}_i\right] - \mathrm{E}_{u}\left[\mathcal{L}_i\right]\right)}_{(\mathrm{B})},
+\end{equation}
+where $\mathrm{E}_q[\mathcal{L}_i]$ is short for the inner expectation of Equation (5.11) with the companions drawn from $q$. Term (A) is the shifted target of Equation (5.10). Term (B), the sample-set bias, is the change in the loss of every pixel caused by drawing its companions from $p$ instead of uniformly, and Equation (5.10) hides it completely. It is our second hypothesis, and the cost of concentration found in Section~\ref{sec:shuffled-energy-control} is one form of it.
+
+The two terms of Equation (5.12) can be told apart with importance weights. If the loss of each drawn pixel is multiplied by
+\begin{equation}
+w_i = \frac{1}{N p_i},
+\end{equation}
+a pixel drawn twice as often as in a uniform draw counts half as much. The weights average to 1 over a draw and never exceed $1/\lambda = 4$, since every pixel keeps $p_i \ge \lambda / N$, and with independent draws they cancel $p_i$ in Equation (5.11), which removes term (A). They cannot remove term (B), however, because they correct how often each pixel is drawn, not with which other pixels it is drawn.
+
+\subsection{Importance-weighted B2}
+\label{sec:importance-weighted-b2}
+
+To test the first hypothesis, we trained B2-IW: the main run of B2 with the weights of Equation (5.13), and with the pixels drawn with replacement, so that the draws are independent and the weights cancel $p_i$ exactly. Drawing with replacement repeats about 2\% of the pixels of a draw. Everything else, including the sampler ($\tau = 1$, $\lambda = 0.25$) and the schedule, is the same as for B2, and the learning rates of the two runs match at all 6493 logged steps. The weights behaved as derived: their mean over an epoch stayed between 0.9995 and 1.0007, and the largest weight of an object was 2.93 on average, below the bound of 4. The rule, fixed before the run, was: if B2-IW is within 0.08° of B1 on DiLiGenT at $K = 16$, the shifted target caused the loss of B2; if not, the cause lies in the drawn sample set itself.
+
+B2-IW is less accurate than B1 by $0.536 \pm 0.070$° at $K = 16$, far outside 0.08°, so by the rule the cause lies in the sample set. Figure~\ref{fig:b2iw} compares the two runs with B1 at the three values of $K$: B2-IW is even less accurate than B2 at every $K$, by $0.203 \pm 0.094$°, $0.216 \pm 0.076$° and $0.117 \pm 0.067$° at $K = 4$, 8 and 16, and its test MAE is higher as well, 6.414° against 6.279°. Removing the shifted target therefore made B2 worse, not better.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_b2iw}
+\caption{Paired MAE difference against B1 on DiLiGenT at $K = 4$, 8 and 16, for B2 and B2-IW, with error bars of $\pm$ one paired standard error over the 100 trials and the noise threshold of $\pm 0.08$° shaded (positive means less accurate than B1).}
+\label{fig:b2iw}
+\end{figure}
+
+This does not rule out the first hypothesis completely, for three reasons: term (B) remains, the draw with replacement repeats some pixels, and the weights add noise to the gradient. The last reason is the least obvious. A weight above 1 belongs to a pixel that the sampler draws less often than a uniform draw would, and when such a pixel is drawn, its gradient is multiplied by up to 4. Section C.3 shows that the weighted gradient of a step is noisier than the uniform one by $\frac{1}{N} \sum_i (w_i - 1) \lVert g_i \rVert^2$, divided by the number of draws, where $g_i$ is the gradient of the loss of pixel $i$. The weights therefore reduce the noise only if the pixels that the sampler favours, with weights below 1, are those with the largest gradients; every pixel with a large gradient but a low energy adds to the noise instead. Whether the energy marks the pixels with large gradients is what the probe of the next subsection measures. What B2-IW shows is that correcting the target alone does not help as long as the drawn pixels attend to each other.
+
+\subsection{Gradient Variance and Sample-set Bias}
+\label{sec:gradient-variance-and-sample-set-bias}
+
+A probe of the gradients answers two remaining questions: whether WESS-IW gives a less noisy gradient than the uniform draw, the only advantage it can still have once the target is corrected, and whether its expected gradient differs from that of the uniform draw, which would measure term (B) of Equation (5.12). The probe involves no training. The samplers only choose which pixels of a step are decoded, and a fixed set of network weights computes the gradient of the step loss for those pixels. Each of the 20 validation objects of the probe is rendered once, with its fixed evaluation render, so its $K$ images, the network weights and therefore its energy map are the same for every sampler and every repetition; dropout is switched off, so the pixel draw is the only thing that changes. For each sampler, we drew the 2048 pixels $R = 16$ times and computed, for every draw $r$, the gradient $g_r$ of the step loss with respect to all 63.8M parameters. The noise of a sampler is
+\begin{equation}
+V = \frac{1}{R} \sum_{r=1}^{R} \lVert g_r - \bar{g} \rVert^2,
+\end{equation}
+where $\bar{g}$ is the mean of the $R$ gradients, and its bias against the uniform draw, with noise $V_{\mathrm{u}}$ and mean gradient $\bar{g}_{\mathrm{u}}$, is
+\begin{equation}
+D = \frac{\lVert \bar{g} - \bar{g}_{\mathrm{u}} \rVert^2}{\left(V + V_{\mathrm{u}}\right) / R},
+\end{equation}
+the distance between the mean gradients of the two samplers in units of their noise. Section C.4 shows what $D$ estimates: $D \approx \frac{R}{R - 1}\left(1 + \lVert \delta \rVert^2 / N_0\right)$, where $\delta$ is the true difference between the expected gradients and $N_0$ the noise of the difference of two means of $R$ gradients. $D$ is therefore about $16/15 = 1.07$ when the two samplers have the same expected gradient, and it grows with the squared shift relative to that noise.
+
+The probe compared five samplers: the uniform draw; WESS-IW, exactly as in B2-IW; WESS-IW on a shuffled energy map; a second, independent uniform draw, whose $D$ against the first must be about 1 if $D$ is measured correctly; and a uniform draw with replacement, which separates the effect of replacement from that of WESS. It ran with two sets of network weights: those of B1 at the end of its training, and those of B2-IW after 19 epochs. The samplers are the same in both cases, and the weights only determine the gradients. B1 was never trained with WESS-IW; with its weights, the probe asks what gradient a fully trained network would receive from such a draw, and with those of B2-IW, what a network receives early in a training with it. Epoch 19 was the saved checkpoint of B2-IW closest to epoch 20, well after the five warmup epochs, while the learning rate was at its peak. The rule, fixed before the probe ran, calls WESS-IW a variance-reducing sampler only if its noise is smaller than that of the uniform draw, the noise of the shuffled map is not, and the difference between the two is larger than two standard errors. The second uniform draw was added after the first run, which read $D \approx 15$ for both WESS samplers without a measured null value.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Gradient noise ratio $V / V_{\mathrm{u}}$ (geometric mean over objects) and bias $D$ (median over objects) of the five samplers on 20 validation objects, where the samplers only choose the pixels and the weights of B1 at the end of its training or of B2-IW at epoch 19 compute the gradients.}
+\label{tab:gradient-noise-ratio-v-v-mathrm-u-geomet}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Sampler} & \begin{tabular}[b]{@{}r@{}}\textbf{Noise ratio,}\\\textbf{B1 weights}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Noise ratio,}\\\textbf{B2-IW weights}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{$D$, B1}\\\textbf{weights}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{$D$, B2-IW}\\\textbf{weights}\end{tabular} \\
+\midrule
+Second uniform draw (null) & 1.046 & 0.981 & 0.97 & 1.14 \\
+Uniform, with replacement & 1.096 & 1.030 & 1.12 & 1.10 \\
+WESS-IW & 1.263 & 1.178 & 14.9 & 16.9 \\
+WESS-IW, shuffled map & 1.272 & 1.274 & 15.8 & 13.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two noise columns of Table~\ref{tab:gradient-noise-ratio-v-v-mathrm-u-geomet} answer the first question. WESS-IW does not reduce the noise of the gradient: its noise $V$ (Equation (5.14)) is 26\% larger than that of the uniform draw with the weights of B1 and 18\% larger with those of B2-IW. It is slightly smaller than the noise of the shuffled map, but by less than one standard error (paired over the 20 objects, $-0.007 \pm 0.096$ and $-0.078 \pm 0.085$ in log ratio), so the rule is not met with either set of weights. By Section C.3, the energy therefore does not mark the pixels with large gradients, and the weights add noise rather than remove it, which agrees with B2-IW being less accurate than B2.
+
+The two columns of $D$ (Equation (5.15)) answer the second question. The second uniform draw gives 0.97 and 1.14, close to the 1.07 expected without a shift, and the uniform draw with replacement gives 1.12 and 1.10, so $D$ is measured correctly and drawing with replacement hardly shifts the gradient. Both WESS samplers, in contrast, give $D$ of about 15, above the largest value of the null in all 20 objects with both sets of weights. Equation (C.14) of Section C.4 converts $D$ into a quantity that does not depend on the number of draws $R$: a $D$ between 13.8 and 16.9 means that the squared shift of the expected gradient is 0.75 to 0.93 times the summed noise of one step gradient of the two samplers: the shift is about as large as the noise of a single step, and unlike the noise, it does not average out over the steps of training. The shuffled map shifts the gradient as much as the real one, so the shift does not come from the content of the energy map but from drawing non-uniformly while the drawn pixels attend to each other: it is term (B), measured directly, and the importance weights leave it in place. Note that the probe measures this bias at fixed weights on 20 objects; that it is what makes B2 less accurate on DiLiGenT is an inference, not a measurement.
+
+In short, this chapter asked whether supervising more often the pixels where the observations change most helps SDM-UniPS learn more accurate normals. The premise of WESS holds: the wavelet energy of the first WTConv layer follows the curvature of the surface, with a median rank correlation of +0.46, and the shuffled-energy control shows that this comes from where the energy lies. Drawing the training pixels by it, however, made B2 less accurate than B1 on DiLiGenT at every $K$, by $0.418 \pm 0.078$° at $K = 16$, five times the noise threshold and enough to lose the advantage that WTConv had over Model A; the more concentrated the draw, the larger the loss. B2 is no better than B1 on the most curved pixels and worse on the flat ones, and on a smooth, shiny object such as Ball the energy follows the specular highlights rather than the shape. The diagnosis then tested the simple explanations in turn. Removing the shifted target with importance weights made B2 worse, and the weighted draw does not reduce the noise of the gradient. What remains, and what a probe measured directly, is that under the decoder of SDM-UniPS, where every drawn pixel attends to the others, a non-uniform draw shifts the expected gradient by about the noise of one training step, whether the energy map is real or shuffled, and importance weights cannot correct this. Two limits apply to these conclusions: every configuration was trained once, and the link between the measured bias and the loss on DiLiGenT is an inference rather than a measurement. The sampler alone is therefore not the right place to act; the context in which the drawn pixels are decoded is. The next chapter keeps B1 and changes that context, the third marked part of SDM-UniPS: Model C lets every sampled pixel also read context from the whole feature map, through deformable attention and carrier tokens, instead of only from the other drawn pixels.
 
 \end{document}
