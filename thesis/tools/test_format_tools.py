@@ -203,6 +203,12 @@ class Lint(unittest.TestCase):
         codes, _ = self.lint(self.HEAD + 'The K = 10 run. <!-- lint-ok: E02 -->\n')
         self.assertNotIn('E02', codes)
 
+    def test_lint_ok_marker_on_chapter_title(self):
+        codes, _ = self.lint('# C: Carrier Tokens and Deformable Attention <!-- lint-ok: E02 -->\n\n'
+                             'Overview.\n\n## Section\n\nText.\n')
+        self.assertNotIn('E01', codes)
+        self.assertNotIn('E02', codes)
+
     def test_current_drafts_pass(self):
         import contextlib
         import io

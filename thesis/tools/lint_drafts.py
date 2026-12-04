@@ -136,7 +136,7 @@ class Lint:
             # ---- headings
             if l.startswith('#'):
                 level = len(l) - len(l.lstrip('#'))
-                title = l[level:].strip()
+                title = re.sub(r'<!--.*?-->', '', l[level:]).strip()   # a lint-ok marker is not part of it
                 if level == 1:
                     titles += 1
                     if title not in md2tex.CHAPTER_LABELS:

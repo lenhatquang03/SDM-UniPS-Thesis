@@ -26,4 +26,8 @@ CITE = {
     'Kirillov 2020': 'kirillov2020pointrend',
     'Kish 1965': 'kish1965survey',
     'Katharopoulos 2018': 'katharopoulos2018notall',
+    'Xia 2022': 'xia2022dat',
+    'Zhu 2021': 'zhu2021deformabledetr',
+    'Hatamizadeh 2024': 'hatamizadeh2024fastervit',
+    'Jaegle 2022': 'jaegle2022perceiverio',
 }

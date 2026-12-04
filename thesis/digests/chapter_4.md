@@ -73,7 +73,7 @@ Use them in every later plot.
   validation MAE 6.410 / 6.409 / 6.358; validation loss 0.02760 / 0.02733 / 0.02707; test loss
   0.02617 / 0.02560 / 0.02562.
 - DiLiGenT mean MAE (A / B1 / B2 ($\tau = 1$, $\lambda = 1$)): K=4 12.38 / 12.43 / 12.31; K=8 10.53 / 10.39 / 10.44;
-  K=16 9.78 / 9.54 / 9.62. Paired vs A (100 trials): B1 +0.057 ± 0.076, −0.142 ± 0.070, −0.243 ± 0.069
+  K=16 9.78 / 9.54 / 9.61. Paired vs A (100 trials): B1 +0.057 ± 0.076, −0.142 ± 0.070, −0.243 ± 0.069
   (better in 66/100 at K=16); B2 ($\tau = 1$, $\lambda = 1$) −0.068 ± 0.085, −0.094 ± 0.067, −0.166 ± 0.062.
   B2 ($\tau = 1$, $\lambda = 1$) − B1: −0.125 (K=4), +0.048 (K=8), +0.076 (K=16) → noise at K=4 exceeds δ.
 - Per object at K=16 (B1 − A): Ball −1.32, Bear +0.71, Buddha −0.35, Cat −0.03, Cow +0.08, Goblet −0.33,

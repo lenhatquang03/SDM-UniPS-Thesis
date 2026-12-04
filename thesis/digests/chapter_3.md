@@ -20,10 +20,10 @@ hardware, and the evaluation protocol (metric, fixed renders/pixels, DiLiGenT tr
 | canonical tensor | any 256 × 256 backbone input: the 4K sub-tensors (spatial-splitting path) + K downsized images (downsampling path) | Encoder, Backbone |
 | spatial-splitting path / downsampling path | the two ways a 512 × 512 image becomes 256 × 256 tensors | Encoder |
 | stage-s feature map $B^{(s)}$ | backbone outputs: $B^{(1)}$ (96, 64, 64) fine but shallow ... $B^{(4)}$ (768, 8, 8) coarse but deep | Backbone, Table 3.4 |
-| light-axis communication | Transformer blocks over the K images of each cell (1, 2, 4 blocks for $B^{(2)}$–$B^{(4)}$) | Encoder |
+| light-axis communication | Transformer blocks over the K images of each cell (2, 3, 5 blocks for $B^{(2)}$–$B^{(4)}$) | Encoder |
 | coarse branch | stage 4 + its light-axis blocks + PPM; reaches the output only through the bottleneck ReLU | Fusion, Baseline Correction |
 | GLC | global lighting context, (K, 256, 128, 128) | Merging |
-| light-axis aggregation / spatial-axis communication | decoder steps: K tokens → one vector (PMA); 2048 pixels attend to each other | Non-local Interaction |
+| light-axis aggregation / spatial-axis communication | decoder steps: K tokens → one vector (light-axis Transformers of 2 and 3 blocks, then PMA); 2048 pixels attend to each other (2 blocks) | Non-local Interaction |
 | $C$ | channel dimension in the attention and PMA formulas (not $d$) | Light-axis communication |
 | $\delta = 0.08$° | DiLiGenT noise threshold (not $\tau$, which is the B2 temperature) | Evaluation Protocol |
 | B1, B2, $\tau$, $\lambda$ | B1 = wavelet convolutions (Ch. 4); B2 = wavelet-energy pixel sampling (Ch. 5), $\tau$ temperature (smaller = more concentrated), $\lambda$ uniform share | Baseline Correction, "What we observed" |

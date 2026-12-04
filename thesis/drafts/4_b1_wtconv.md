@@ -135,7 +135,7 @@ Table: Mean MAE (°) on DiLiGenT over 10 objects × 10 trials, and the paired di
 |---|---|---|---|---|---|
 | 4 | 12.38 | 12.43 | **12.31** | $+0.057 \pm 0.076$ | $-0.068 \pm 0.085$ |
 | 8 | 10.53 | **10.39** | 10.44 | $-0.142 \pm 0.070$ | $-0.094 \pm 0.067$ |
-| 16 | 9.78 | **9.54** | 9.62 | $-0.243 \pm 0.069$ | $-0.166 \pm 0.062$ |
+| 16 | 9.78 | **9.54** | 9.61 | $-0.243 \pm 0.069$ | $-0.166 \pm 0.062$ |
 
 Note that the noise threshold was set from the two trainings at $K = 16$, where B1 and B2 ($\tau = 1$, $\lambda = 1$) differ by 0.076°. At $K = 4$, the same two trainings differ by 0.125°, more than $\delta$, so at $K = 4$ the noise of training is larger than 0.08°, and no difference between B1 and Model A at $K = 4$ should be read as real.
 

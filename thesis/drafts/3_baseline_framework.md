@@ -217,9 +217,9 @@ Table: Light-axis communication on the sub-tensor path: the stage feature maps b
 | Stage feature map | Shape | As sequences of $K$ tokens | Transformer blocks |
 |---|---|---|---|
 | $B^{(1)}$ | $(4K, 96, 64, 64)$ | — | 0 |
-| $B^{(2)}$ | $(4K, 192, 32, 32)$ | $(4096, K, 192)$ | 1 |
-| $B^{(3)}$ | $(4K, 384, 16, 16)$ | $(1024, K, 384)$ | 2 |
-| $B^{(4)}$ | $(4K, 768, 8, 8)$ | $(256, K, 768)$ | 4 |
+| $B^{(2)}$ | $(4K, 192, 32, 32)$ | $(4096, K, 192)$ | 2 |
+| $B^{(3)}$ | $(4K, 384, 16, 16)$ | $(1024, K, 384)$ | 3 |
+| $B^{(4)}$ | $(4K, 768, 8, 8)$ | $(256, K, 768)$ | 5 |
 
 The number of Transformer blocks grows with depth, so that the deep stage feature maps, which carry the meaning, communicate more than the shallow ones. Since attention does not depend on the number or the order of its tokens, the same network works for any $K$.
 
@@ -231,7 +231,7 @@ The reason for this special treatment is that $B^{(4)}$ is the only stage featur
 
 Then, a feature pyramid network [Lin 2017] builds a top-down path: starting from the bottleneck output, each map is upsampled by a factor of 2 and added to the lateral map of the next finer stage, from $8 \times 8$ to $16 \times 16$, $32 \times 32$ and finally $64 \times 64$. The three finer results each go through a $3 \times 3$ convolution, all four maps are upsampled to $64 \times 64$ and concatenated into $(1024, 64, 64)$, and a last $3 \times 3$ convolution brings them back to $(256, 64, 64)$. The fused map therefore combines the global context of the deep stages with the detail of the shallow ones.
 
-This data flow carries a risk. Stages 1 to 3 reach the output through their own lateral convolutions, but the whole coarse branch, i.e. stage 4 of the backbone, its four light-axis Transformer blocks and the PPM, reaches the output only through the bottleneck and its ReLU. If that ReLU outputs zero for every input, a state known as a dead ReLU, no gradient flows back into the coarse branch, and about 35M of the 62.8M parameters of the network stop learning while the rest of the network keeps training on stages 1 to 3 alone. Nothing in the released code [Ikehata 2023, code], which has no normalization before this ReLU, prevents it. We observed this failure in our own runs, and [[Baseline Correction: the Dead Coarse Branch]] describes it together with our fix (marker 4).
+This data flow carries a risk. Stages 1 to 3 reach the output through their own lateral convolutions, but the whole coarse branch, i.e. stage 4 of the backbone, its five light-axis Transformer blocks and the PPM, reaches the output only through the bottleneck and its ReLU. If that ReLU outputs zero for every input, a state known as a dead ReLU, no gradient flows back into the coarse branch, and about 35M of the 62.8M parameters of the network stop learning while the rest of the network keeps training on stages 1 to 3 alone. Nothing in the released code [Ikehata 2023, code], which has no normalization before this ReLU, prevents it. We observed this failure in our own runs, and [[Baseline Correction: the Dead Coarse Branch]] describes it together with our fix (marker 4).
 
 [FIGURE: Figure/fig_sdmunips_fusion.pdf — Data flow of the UPerNet fusion head for one tensor: lateral convolutions for $B^{(1)}$–$B^{(3)}$, the pyramid pooling module and the bottleneck for $B^{(4)}$, the top-down path, and the final concatenation. The bottleneck ReLU is the only path from the coarse branch to the output.]
 

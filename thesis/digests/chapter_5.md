@@ -47,9 +47,9 @@ gradient, expected value of $D$).
 ## 3. Modification markers
 Chapter 5 changes marker 2 of Figure 3.5 (the training pixel sampler); Figure 5.2 draws marker 2 on
 the sampler group. B2 is built on B1, not on Model A. **The next variant (Model C, Chapter 6) keeps
-B1 and changes marker 3** (the pixel-sampling Transformer), so that every sampled pixel also reads
-context from the whole feature map through deformable attention and carrier tokens (stated in the
-Chapter 5 conclusion). Chapter 7 (decoupled decoder) builds on the sample-set bias (B) of Equation
+B1 and changes marker 3** (the pixel-sampling Transformer): it adds context read from the whole feature
+map through deformable attention and carrier tokens, while the drawn pixels still attend to each other
+(Chapter 5 conclusion, softened during the Chapter 6 review so as not to oversell Model C). Chapter 7 (decoupled decoder) builds on the sample-set bias (B) of Equation
 (5.12) and on Appendix C.
 
 ## 4. Headings (targets for `[[...]]`; do not reuse as headings elsewhere)

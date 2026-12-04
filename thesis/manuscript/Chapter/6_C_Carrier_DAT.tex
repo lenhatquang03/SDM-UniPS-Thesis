@@ -1,7 +1,299 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
 
-% Outline: thesis_outline.md, Ch 6 (RQ3).
-% TODO
+This chapter describes and tests Model C, the third of our modifications to SDM-UniPS, marked 3 in Figure~\ref{fig:sdmunips-overview}. Model C keeps B1 and changes only the pixel-sampling Transformer: a deformable pixel attention lets every drawn pixel read a few learned points of the GLC near its own position, and carrier tokens, pooled from fixed windows of the object, join the drawn pixels in the spatial-axis communication. We first explain why the drawn pixels need context that does not depend on where the other pixels land, and admit a mistake in the design of Model C, and then describe how the two blocks work at a high level. Next, we fit them into the decoder with the real tensor shapes, explain the choice of their sources and sizes and the parameter count, and describe how Model C was trained twice, once with the uniform draw and once with WESS. Finally, we compare Model C with B1 on the synthetic test split and on DiLiGenT, together with the training cost, and use the four runs of a decoder $\times$ sampler design to test whether WESS costs less under Model C. In short, Model C is more accurate than B1 on synthetic data but less accurate on DiLiGenT at $K = 16$, and under Model C the cost of WESS disappears on average, a result that rests mostly on three objects and on single trainings.
+
+\section{Motivation: Dense Context for the Drawn Pixels}
+\label{sec:motivation-dense-context-for-the-drawn-pixels}
+
+In B1, as in SDM-UniPS, a decoded pixel receives spatial context from two sources only (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}). The first is the GLC interpolated at its own position, which mixes the four nearest cells of a $128 \times 128$ map, i.e. a neighbourhood of a few pixels. The second is the spatial-axis communication, in which the pixel attends to the $m - 1$ other pixels drawn with it. Beyond its four nearest cells, everything a pixel learns about the rest of the object therefore comes from wherever the other drawn pixels landed. With a uniform draw, these pixels are spread over the whole object. With WESS, in contrast, a large share of them gathers around a few creases and highlights, and the context of each drawn pixel then consists mostly of pixels from the same few regions. Chapter 5 found that such a concentrated draw has a cost of its own. In Section~\ref{sec:shuffled-energy-control}, B1 predicted the pixels of a draw concentrated on randomly placed cells 0.162° less accurately than those of a uniform draw, at an ESS of 0.100, although the cells carried no information about the surface; and in Section~\ref{sec:results-of-b2-on-diligent}, the B2 runs lost more accuracy the more concentrated their draw was.
+
+To give every drawn pixel context that does not depend on where the other pixels landed, we kept B1 and changed the pixel-sampling Transformer, marked 3 in Figure~\ref{fig:sdmunips-overview}, and call the result Model C. Model C adds two blocks, and both read the dense GLC, which covers every pixel of the object whatever the draw. The first is a deformable attention block~\cite{xia2022dat}: each drawn pixel reads, in each of the $K$ GLC maps, a few points near its own position at offsets that the block learns, which gives it local context from its neighbourhood. The second is a set of carrier tokens~\cite{hatamizadeh2024fastervit}: the object is covered by a fixed grid of windows, the GLC of each window is pooled into one token, and these tokens join the drawn pixels in the spatial-axis communication, so that the context of every pixel also covers the parts of the object that the draw missed. We chose deformable attention because it reads only a few learned positions per pixel instead of a whole window, so its cost does not grow with the area it can reach. We chose carrier tokens because a few dozen of them can summarize a whole image, which is how FasterViT~\cite{hatamizadeh2024fastervit} gives local attention a global reach at a small cost. The backbone, the light-axis aggregation, the loss, the sampler and the evaluation of Model C are those of B1.
+
+Note that Model C keeps the drawn pixels attending to each other. A first design of the carrier tokens let the drawn pixels attend only to the carriers and never to each other, as in the decoder of Perceiver IO~\cite{jaegle2022perceiverio}. We rejected it because it removed the pixel-to-pixel interaction of SDM-UniPS, and we wanted Model C to dilute the clusters of a concentrated draw, not to remove that interaction. In hindsight, this was a mistake on our part. We designed Model C before the probe of Section~\ref{sec:gradient-variance-and-sample-set-bias} had measured the sample-set bias, and at that time we saw the cost of a concentrated draw as a matter of poor context: a pixel inside a cluster sees little of the object beyond its cluster. What we missed is that the problem lies in the dependence itself. As long as the drawn pixels attend to each other, the loss of every pixel depends on which other pixels were drawn with it, and a non-uniform draw shifts the expected gradient through term (B) of Equation (5.12). Model C keeps this dependence: its drawn pixels still attend to each other, and in its second layer the carrier tokens themselves carry information from the drawn pixels. Model C can therefore make term (B) smaller, if the context that does not depend on the draw makes each pixel rely less on its companions, but it cannot remove it. The first design, which we rejected, would have removed this dependence, and Chapter 7 returns to the problem with a decoder built for that purpose.
+
+This chapter therefore asks two questions. The first is whether the added context helps SDM-UniPS on its own: if context from the dense feature map matters for photometric stereo, Model C trained with the uniform draw of B1 should predict more accurate normals than B1, on the synthetic test split and on DiLiGenT. The second is whether WESS costs less under Model C than under B1, which we answer by also training Model C with the sampler of B2, so that the four runs form a $2 \times 2$ design of decoder and sampler. If the cost of WESS comes from the context that a concentrated draw gives each pixel, the cost should shrink under Model C. Because Model C keeps the dependence of each pixel's loss on its companions, however, a smaller cost would show that the cost of WESS depends on the decoder, not that the sample-set bias is gone, and part of the cost could remain. Note also that Model C adds two blocks at once and none of our runs separates them, so any difference between Model C and B1 belongs to the two blocks together.
+
+\section{Deformable Pixel Attention and Carrier Tokens}
+\label{sec:deformable-pixel-attention-and-carrier-tokens}
+
+Model C adds two blocks to the pixel-sampling Transformer of B1. The deformable pixel attention changes the GLC feature that each drawn pixel takes from each image, before the light-axis aggregation, and the carrier tokens change the spatial-axis communication, after it. As in Chapter 4, this section uses symbols only: $m$ drawn pixels, $K$ images, and one GLC map of $C$ channels and $H \times W$ cells per image. The concrete values and tensor shapes come in Section~\ref{sec:decoder-integration}.
+
+\subsection{Deformable Pixel Attention}
+\label{sec:deformable-pixel-attention}
+
+\textit{Input:} for one drawn pixel $i$ and one image $k$, the interpolated GLC feature $f_{ik}$ $(C)$, the raw observation $o_{ik}$ $(3)$ and the GLC map $F_k$ $(C, H, W)$. \textit{Output:} a new feature $f'_{ik}$ $(C)$.
+
+The block lets every drawn pixel read a few points of the GLC map of the same image, near its own position, at offsets that the block predicts from the map. It follows the deformable attention of DAT~\cite{xia2022dat} with one change. In DAT, all queries share one grid of reference points, the offsets move these points, and every query attends to the same set of moved points. In our decoder, the queries are the drawn pixels, which change at every step, so we made each pixel its own reference point, as in the decoder of Deformable DETR~\cite{zhu2021deformabledetr}, and kept from DAT the offset network, the groups of channels, the dot-product attention and the relative position bias. The block is therefore a hybrid of the two, and we call it deformable pixel attention. It runs once for every pair of a drawn pixel and an image, in the four steps shown in Figure~\ref{fig:c-deformable}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_c_deformable}
+\caption{Deformable pixel attention for one drawn pixel $i$ and one image $k$: the offset network predicts $G \times P$ offsets within $s$ cells of the pixel, each group of channels is read at its own points to form $P$ keys, the query made from the observation and the interpolated feature attends to them, and the result is added to the feature of the pixel; drawn here with $G = 2$ groups of $P = 3$ points.}
+\label{fig:c-deformable}
+\end{figure}
+
+\textbf{Offsets.} A small convolutional network, made of a $5 \times 5$ depthwise convolution, a GELU and a $1 \times 1$ convolution without bias, turns the map $F_k$ into an offset field with $2GP$ channels: one offset $(x, y)$ for each of $P$ points in each of $G$ groups. The field is computed once per image, however many pixels are drawn, and read by bilinear interpolation at the position $p_i$ of the pixel. With $r_{ikgj}$ the value read for point $j$ of group $g$, the offset is
+\begin{equation}
+\Delta_{ikgj} = s \tanh\left(r_{ikgj}\right),
+\end{equation}
+in cells of the map, so that every point stays within $s$ cells of the pixel in each direction. Equation (6.1) makes $s$ a ceiling on the reach of the block, not a target: the block can still learn offsets much smaller than $s$.
+
+\textbf{Keys.} The $C$ channels of $F_k$ are split into $G$ groups of $C / G$ channels, and group $g$ reads its own channels, by bilinear interpolation, at its own $P$ points $p_i + \Delta_{ikgj}$. Key token $j$ is then the concatenation of the $G$ groups' readings at their point $j$, which gives $P$ tokens $z_{ik1}, \dots, z_{ikP}$ of $C$ values each, as in DAT: the groups decide where each part of the channels is read. Note that $P$ must be larger than 1. With a single point, the softmax gives that point the weight 1 whatever the query, so the query would have no effect and the block would reduce to reading one feature at a learned offset.
+
+\textbf{Attention.} The query is computed from the pixel itself, $q = W_Q \, \mathrm{LN}\left([o_{ik}, f_{ik}]\right)$, so that it also sees the raw observation, which is sharper than the interpolated GLC feature; the LayerNorm brings the observation and the feature, whose values have different scales, to a common one. The keys and values are $W_K z_{ikj}$ and $W_V z_{ikj}$. Query, keys and values are split into $M$ heads of $C / M$ channels, and head $h$ gives key $j$ the weight
+\begin{equation}
+a_{hj} = \mathrm{softmax}_j\left(\frac{q_h^\top k_{hj}}{\sqrt{C / M}} + b_h\left(\Delta_{ik\,g(h)\,j}\right)\right),
+\end{equation}
+where $b_h$ is the relative position bias of head $h$: a small learned table over the displacements of up to $s$ cells, read by bilinear interpolation at the displacement of the key from the query. Since the pixel is its own reference point, this displacement is exactly the offset of Equation (6.1). $M$ is a multiple of $G$, as in DAT, so every group serves $M / G$ heads, and $g(h)$ is the group whose offsets head $h$ reads its bias at. The output of the attention is $u = W_O \left[\sum_j a_{hj} v_{hj}\right]_{h = 1}^{M}$, the heads concatenated and projected back to $C$ channels.
+
+\textbf{Residual and MLP.} The output is added to the feature of the pixel, $\tilde{f} = f_{ik} + u$, and a two-layer MLP is added in the same way, $f'_{ik} = \tilde{f} + \mathrm{MLP}\left(\mathrm{LN}(\tilde{f})\right)$. The pixel therefore keeps its own feature, and the block only adds context to it; where the context does not help, training can make $u$ small. Since $f'_{ik}$ has the same size as $f_{ik}$, every step after the block receives a tensor of the same shape as in B1.
+
+\subsection{Carrier Tokens}
+\label{sec:carrier-tokens}
+
+\textit{Input:} the $K$ GLC maps $(K, C, H, W)$, the $K$ images and the mask, and the $m$ pixel vectors of the light-axis aggregation $(m, D)$, where $D$ is their width. \textit{Output:} the $m$ pixel vectors $(m, D)$ for the prediction head.
+
+The carrier tokens follow the hierarchical attention of FasterViT~\cite{hatamizadeh2024fastervit}, in which a few tokens, each summarizing one window of the image, are attended to together with the local tokens, so that a local attention gains a global reach. In Model C, the local tokens are the $m$ drawn pixels, and the carriers summarize fixed windows of the object, taken from the dense GLC maps and not from the drawn pixels. Building the carriers takes three steps and using them one, shown in Figure~\ref{fig:c-carriers}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_c_carriers}
+\caption{Carrier tokens: on the left, the fixed grid of windows on the DiLiGenT object Bear, with one carrier at the centroid of the foreground pixels of every window that contains the object, and the pixels of one WESS draw; on the right, how the carriers are built from the GLC maps and how one layer of hierarchical attention combines them with the pixel vectors.}
+\label{fig:c-carriers}
+\end{figure}
+
+\textbf{Windows and pooling.} The image is divided into a fixed grid of $g \times g$ windows, which does not depend on the object. For each image $k$ and each window $w$, a $3 \times 3$ convolution is applied to $F_k$, and its cells $x$ inside the window are averaged, each weighted by the share $\mu_x$ of foreground pixels, those with the mask value 1, among the image pixels it covers:
+\begin{equation}
+c_{wk} = \frac{\sum_{x \in w} \mu_x \left(\mathrm{Conv}_{3 \times 3} \, F_k\right)_x}{\sum_{x \in w} \mu_x}.
+\end{equation}
+
+The raw observations of the window are averaged in the same way over its foreground pixels, so that each carrier has a GLC feature and an observation in every image, like a drawn pixel. The weights $\mu_x$ in Equation (6.3) are needed because the encoder receives the image multiplied by the mask together with the mask itself (see Section~\ref{sec:pre-processing}). The GLC of a background cell is therefore the response of the network to an empty input, which is not zero, and a plain average would mix it into every window on the outline of the object. A window without any foreground pixel is dropped, so an object has $T \le g^2$ carriers.
+
+\textbf{Light-axis aggregation.} The $T$ carriers go through the same light-axis aggregation as the drawn pixels, with the same weights, which turns their $K$ per-image vectors into one vector of $D$ values each. The carriers therefore live in the same space as the pixel vectors they are attended with. They skip the deformable pixel attention, since each of them already summarizes a whole window.
+
+\textbf{Position.} The spatial-axis communication of SDM-UniPS uses no positional encoding (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}), so a pixel would have no way to tell which carrier covers its own region. Model C therefore adds to every pixel vector and every carrier the output of a two-layer MLP of its position $(x, y)$, normalized to $[-1, 1]$, as FasterViT does. The position of a carrier is the centroid of the foreground pixels of its window, which are the pixels that its weighted average describes. Since the drawn pixels receive the same embedding, the attention between two drawn pixels can now also depend on their positions, which it could not in B1.
+
+\textbf{Hierarchical attention.} The spatial-axis communication of B1 is replaced by $L$ layers. Writing $X^{(l)}$ for the $m$ pixel vectors and $\Gamma^{(l)}$ for the $T$ carriers after layer $l$, with $X^{(0)}$ and $\Gamma^{(0)}$ the vectors after the light-axis aggregation and the position MLP, each layer computes
+\begin{equation}
+\tilde{\Gamma}^{(l)} = \mathcal{T}_l^{\mathrm{c}}\left(\Gamma^{(l-1)}\right), \qquad \left[X^{(l)}; \Gamma^{(l)}\right] = \mathcal{T}_l^{\mathrm{j}}\left(\left[X^{(l-1)}; \tilde{\Gamma}^{(l)}\right]\right),
+\end{equation}
+where $\mathcal{T}_l^{\mathrm{c}}$ and $\mathcal{T}_l^{\mathrm{j}}$ are Transformer blocks of the same kind as those of the spatial-axis communication, and $[\,\cdot\,;\,\cdot\,]$ stacks two sets into one sequence of $m + T$ tokens. The first block lets the carriers exchange information among themselves, so that every region knows about the others before the pixels read them. The second is a joint self-attention: every pixel attends to all other pixels and to all carriers, every carrier to all pixels and carriers, and the result is split again. In the last layer the carrier outputs would not be used, so only the pixels act as queries there, and the $m$ pixel vectors go to the prediction head of B1, which is unchanged. Note that in the second part of Equation (6.4) the carriers also attend to the drawn pixels, which is how the carriers of the next layer come to depend on the draw.
+
+We departed from FasterViT in four respects. (i) Every pixel attends to all carriers and to all other drawn pixels, whereas in FasterViT the tokens of a window attend only to each other and to the carriers of their own window. FasterViT can restrict the attention because its window attention provides the neighbourhood, a role that the deformable pixel attention plays in Model C, while the carriers are there to give every pixel a global reach. Keeping the drawn pixels in one attention was also a deliberate choice of ours: Model C keeps the attention among the drawn pixels of B1 and only adds the carriers to the tokens that every pixel attends to, so it differs from B1 by an addition and not by the removal of a mechanism, which we expected to lower the risk of a variant that trains worse than B1. As explained in Section~\ref{sec:motivation-dense-context-for-the-drawn-pixels}, this is the same choice that keeps the dependence of each pixel's loss on the other drawn pixels, and in hindsight it was the wrong trade.
+
+(ii) We left out the step of FasterViT that upsamples the carriers and adds them back to the local tokens, since every pixel already reads every carrier directly. (iii) The carriers are pooled with the mask weights of Equation (6.3) instead of a plain average. (iv) The joint attention uses only the absolute positions, without the relative position bias that FasterViT adds to its attention. The drawn pixels lie at arbitrary positions, so the bias would have to be computed for each of the $(m + T)^2$ pairs of tokens at every step, by a small network of the displacement as in FasterViT, and the activations of that network would cost far more memory than the attention itself. The absolute positions alone are already an addition over B1, whose spatial-axis communication has no position information at all.
+
+\section{Decoder Integration}
+\label{sec:decoder-integration}
+
+We fitted the two blocks into the pixel-sampling Transformer of B1, marked 3 in Figure~\ref{fig:sdmunips-overview}, as shown in Figure~\ref{fig:c-decoder}. The deformable pixel attention sits between the interpolation of the GLC and the light-axis aggregation, and its output replaces the interpolated GLC feature of every drawn pixel. The carriers are pooled from the GLC, the images and the mask, pass through the same light-axis aggregation as the drawn pixels, and join them in the hierarchical attention, which replaces the spatial-axis communication. The backbone, the light-axis aggregation and the prediction head are those of B1. The values of the symbols of Section~\ref{sec:deformable-pixel-attention-and-carrier-tokens} are $C = 256$ channels and $H = W = 128$ cells for the GLC, $D = 384$ for the pixel vectors, $G = 4$ groups of $P = 4$ points, $M = 8$ heads, a reach of $s = 4$ cells, $g = 8$ windows per side and $L = 2$ layers.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_c_decoder}
+\caption{The pixel-sampling Transformer of Model C (marker 3), with the shapes for one training sample: the blocks added to B1 are outlined in dashed red; the deformable pixel attention reads the offset field and the GLC of each image, and the carriers pass through the light-axis aggregation of the drawn pixels, with the same weights, before the hierarchical attention.}
+\label{fig:c-decoder}
+\end{figure}
+
+\subsection{Tensor Shapes in the Decoder of Model C}
+\label{sec:tensor-shapes-in-the-decoder-of-model-c}
+
+We now follow one training sample through the steps of Section~\ref{sec:deformable-pixel-attention-and-carrier-tokens}, with $m = 2048$ drawn pixels and $K$ images. The steps below carry the same names as in that section, and Figure~\ref{fig:c-decoder} shows where each of them sits in the decoder. The first four, from Offsets to Residual and MLP, are the steps of the deformable pixel attention (Figure~\ref{fig:c-deformable}); in Figure~\ref{fig:c-decoder}, they take place in the offset network and in the block of the same name, between the interpolation of the GLC and the light-axis aggregation. The last four, from Windows and pooling to Hierarchical attention, are the steps of the carrier tokens (Figure~\ref{fig:c-carriers}); in Figure~\ref{fig:c-decoder}, Windows and pooling is the lower row on the left, the light-axis aggregation and the position MLP are shared with the drawn pixels, and the hierarchical attention takes the place of the spatial-axis communication. As in Chapter 3, the GLC has the shape $(K, 256, 128, 128)$ and the images $(K, 3, 512, 512)$, and one cell of the GLC covers $4 \times 4$ pixels of the image.
+
+\textbf{Offsets.} \textit{Input:} the GLC $(K, 256, 128, 128)$ and the positions of the 2048 drawn pixels. \textit{Output:} $(2048, K, 4, 4, 2)$.
+
+The offset network keeps the size of the map and gives an offset field of shape $(K, 32, 128, 128)$, with $2GP = 2 \times 4 \times 4 = 32$ channels. Each channel has a fixed role: counting groups and points from 0, channel $8g + 2j$ holds the $x$ offset of point $j$ of group $g$, and channel $8g + 2j + 1$ its $y$ offset. Read at the 2048 drawn pixels, the field gives 32 values per pixel and image, which are rearranged into $(2048, K, 4, 4, 2)$, i.e. groups, points and $(x, y)$. With $s = 4$, every point stays within 4 cells, or 16 pixels of the $512 \times 512$ image, of its pixel in each direction.
+
+\textbf{Keys.} \textit{Input:} the GLC $(K, 256, 128, 128)$ and the offsets $(2048, K, 4, 4, 2)$. \textit{Output:} the key tokens $(2048, K, 4, 256)$.
+
+The 256 channels of each GLC map are split into 4 groups of 64, which gives $(K, 4, 64, 128, 128)$. Because each group is read at its own 4 points of every drawn pixel, the result is $(2048, K, 4, 4, 64)$ for groups, points and channels. For every point $j$, the 64 channels of the 4 groups are then concatenated into one token of 256 values, which gives the 4 key tokens of shape $(2048, K, 4, 256)$. In total, the block reads the map at $2048 \times K \times 16$ points, about 328,000 for $K = 10$.
+
+\textbf{Attention.} \textit{Input:} the key tokens $(2048, K, 4, 256)$, the interpolated GLC $(2048, K, 256)$ and the observations $(2048, K, 3)$. \textit{Output:} $(2048, K, 256)$.
+
+The query is computed from the concatenation of the observation and the interpolated GLC, $(2048, K, 259)$, which $W_Q$ maps to $(2048, K, 256)$; $W_K$ and $W_V$ map the key tokens to keys and values of the same shape $(2048, K, 4, 256)$. Split into 8 heads of 32 channels, they give the attention weights $(2048, K, 8, 4)$, one softmax over 4 keys for every head of every pixel and image. Heads 0 and 1 read their position bias at the offsets of group 0, heads 2 and 3 at those of group 1, and so on. Which heads go with which group is a convention that we took from DAT, and any other fixed pairing would work as well, since the heads have no order of their own: their channels are slices of the outputs of $W_Q$, $W_K$ and $W_V$, which training shapes to whatever pairing is used. What matters is that the pairing is fixed, so that the table of a head always describes the points of the same group, and that every group serves the same number of heads. The bias tables are learned together with the rest of the block, so every head learns which displacements of its points to favour, before the content of the keys is taken into account. Since every offset lies within 4 cells of the pixel, the table of a head needs to cover only the displacements from $-4$ to $4$ cells in each direction, i.e. $9 \times 9$ entries. The weighted values of the 8 heads, $(2048, K, 8, 32)$, are concatenated into $(2048, K, 256)$ and projected by $W_O$.
+
+\textbf{Residual and MLP.} \textit{Input:} $(2048, K, 256)$. \textit{Output:} $(2048, K, 256)$.
+
+The MLP maps the 256 channels to 1024 and back to 256. The output has the shape of the interpolated GLC in Chapter 3, so that after the observations are concatenated again, the light-axis aggregation receives $(2048, K, 259)$, exactly as in B1.
+
+\textbf{Windows and pooling.} \textit{Input:} the GLC $(K, 256, 128, 128)$, the images $(K, 3, 512, 512)$ and the mask $(512, 512)$. \textit{Output:} the carriers $(T, K, 259)$, with $T \le 64$.
+
+The mask, averaged over blocks of $4 \times 4$ pixels, gives the weights $\mu_x$ of Equation (6.3) as a $128 \times 128$ map. The $8 \times 8$ windows divide the GLC into squares of $16 \times 16$ cells, i.e. $64 \times 64$ pixels of the image. The $3 \times 3$ convolution keeps the shape $(K, 256, 128, 128)$. The weighted average of Equation (6.3) then turns the $16 \times 16$ cells of each window into one value per channel, which reduces the map from $128 \times 128$ cells to $8 \times 8$, i.e. $(K, 256, 8, 8)$. The $8 \times 8$ windows are flattened, row by row, into a sequence of 64, and the window axis is moved to the front, as for the drawn pixels, which gives $(64, K, 256)$. The observations go through the same steps at full resolution: $(K, 3, 512, 512)$, averaged over the foreground pixels of each window of $64 \times 64$ pixels, becomes $(K, 3, 8, 8)$ and then $(64, K, 3)$. The two are concatenated into $(64, K, 259)$, with the observation first, as for the drawn pixels. The windows without any foreground pixel are then dropped, which leaves $(T, K, 259)$. In the last epoch of training, an object kept 35 of the 64 windows on average.
+
+\textbf{Light-axis aggregation.} \textit{Input:} the carriers $(T, K, 259)$ and the drawn pixels $(2048, K, 259)$. \textit{Output:} $(T, 384)$ and $(2048, 384)$.
+
+The carriers and the drawn pixels pass through the same light-axis aggregation, with the same weights, which gives one vector of 384 values for each (Figure~\ref{fig:sdmunips-aggregation}).
+
+\textbf{Position.} \textit{Input:} $(T, 384)$ and $(2048, 384)$, with the positions $(T, 2)$ and $(2048, 2)$. \textit{Output:} $(T, 384)$ and $(2048, 384)$.
+
+The position MLP maps the two coordinates of each carrier and each pixel to 512 values and then to 384, which are added to its vector.
+
+\textbf{Hierarchical attention.} \textit{Input:} $(2048, 384)$ and $(T, 384)$. \textit{Output:} $(2048, 384)$.
+
+In the first layer, the carrier self-attention works on the $T$ carriers $\Gamma^{(0)}$, $(1, T, 384)$, which gives $\tilde{\Gamma}^{(1)}$, and the joint self-attention on the $2048 + T$ tokens $[X^{(0)}; \tilde{\Gamma}^{(1)}]$ together, $(1, 2048 + T, 384)$, at most 2112 tokens, after which the tokens are split again into $X^{(1)}$, $(2048, 384)$, and $\Gamma^{(1)}$, $(T, 384)$. In the second layer, the carriers of the first layer, $\Gamma^{(1)}$, attend to each other once more, which gives $\tilde{\Gamma}^{(2)}$. The joint attention then takes its queries only from the 2048 pixel vectors of the first layer, $X^{(1)}$, while its keys are all $2048 + T$ tokens: the same pixel vectors $X^{(1)}$ and the carriers $\tilde{\Gamma}^{(2)}$. The pixels therefore receive exactly what the full joint attention would give them; only the outputs of the carriers, which no later step uses, are not computed. Its output, $(2048, 384)$, goes to the prediction head of B1, which gives $(2048, 3)$. All four Transformer blocks have 8 heads and an MLP width of 1024, the configuration of the spatial-axis communication of B1, which also has two blocks.
+
+\textbf{Evaluation.} On DiLiGenT, every pixel of the object is decoded, in sets of 2048 (see Section~\ref{sec:eval-protocol}). The offset field and the carriers before the first layer, $\Gamma^{(0)}$, depend only on the GLC, the images and the mask, so they are computed once per trial and reused for every set. The deformable pixel attention and both layers of the hierarchical attention run again for every set, starting from $\Gamma^{(0)}$. The carriers of later layers cannot be reused, since they have attended to the pixels of one set, and reusing them would let one set influence the next.
+
+\textbf{Parameters.} The deformable pixel attention has 806,030 parameters: 14,848 in the offset network, 263,936 in the projections $W_Q$, $W_K$, $W_V$ and $W_O$, 648 in the 8 bias tables of $9 \times 9$ entries, 525,568 in the MLP and 1030 in its two LayerNorms. The $3 \times 3$ convolution of the carriers has 590,080 parameters and the position MLP 198,528. The joint self-attention blocks take the place of the two blocks of the spatial-axis communication of B1 and have the same size, so the only other new parameters are those of the two carrier self-attention blocks, $2 \times 1{,}230{,}336 = 2{,}460{,}672$. Together, Model C adds 4,055,310 parameters, more than half of them in the carrier self-attention, and has 67,890,845 parameters against 63,835,535 for B1, 6.4\% more, as reported by the training logs of the two runs.
+
+\subsection{Keys from the GLC Map of Each Image}
+\label{sec:keys-from-the-glc-map-of-each-image}
+
+The deformable pixel attention must read features at arbitrary points, so it needs a dense map, and in the decoder of B1 the only dense map is the GLC of each image, before the light-axis aggregation; after it, vectors exist only at the drawn pixels. Two other dense maps could have been built, however. The first would run the light-axis aggregation at all $128 \times 128 = 16{,}384$ cells, which would give a dense map of 384 channels but cost 8 times as much as the 2048 drawn pixels. The second would average the GLC over the $K$ images, which would give one cheap map, but its keys would skip the light-axis aggregation and mean something different from the query. Neither suited the block, the first because of its cost and the second because of its keys. We therefore read the GLC map of each image, which keeps the keys and the query in the same space, since the query is made from the GLC of the same image, and which lets the offsets differ from one image to the next. A cast shadow or a highlight, for instance, lies in a different place under each light, and a per-image read can follow it; we expected this, but did not measure whether the block does so. A consequence of this placement is that the block works before the light-axis aggregation and therefore cannot take the place of the spatial-axis communication, which is why Model C also needs the carriers.
+
+\subsection{Reach, Number of Carriers and Depth}
+\label{sec:reach-number-of-carriers-and-depth}
+
+We chose a reach of $s = 4$ cells, or 16 pixels, for three reasons. First, $s$ is only a ceiling (see Section~\ref{sec:deformable-pixel-attention}), so the block can still learn shorter offsets. Second, the interpolated GLC of the query already mixes the cells within one cell of the pixel, so points within two cells would largely read again what the query holds. Third, 16 pixels is the localization of the WESS energy map (Figure~\ref{fig:wess-cells}), so a pixel that WESS draws next to a crease can read the other side of it.
+
+We chose $8 \times 8 = 64$ windows after three checks. The ratio of drawn pixels to carriers, $2048 : 64 = 32 : 1$, lies between the two ratios of local tokens to carriers that FasterViT~\cite{hatamizadeh2024fastervit} reports: its models use windows of $7 \times 7 = 49$ tokens with $2 \times 2 = 4$ carriers each, about $12 : 1$, and its ablation also tried a single carrier per window, $49 : 1$. With 256 carriers, the ratio would be $8 : 1$, more carriers per local token than in the models of FasterViT. A window of 64 pixels is twice the 32-pixel span of the deformable pixel attention, so the two blocks cover different scales, the neighbourhood and the regions beyond it, whereas windows of 32 pixels would make them overlap. Finally, the carriers pass through the light-axis aggregation like the drawn pixels, and 64 of them add at most 3\% to its 2048 tokens.
+
+We used $L = 2$ layers, as many as the blocks of the spatial-axis communication of B1. None of these values was compared with an alternative, since no run was available for it, so they are reasoned choices and not tuned ones.
+
+\section{Training and Comparison Setup of Model C}
+\label{sec:training-and-comparison-setup-of-model-c}
+
+We trained Model C twice, once with each sampler, and both runs were trained exactly like B1 (see Section~\ref{sec:hardware-settings}), on the same RTX 5090. Both used the same object pool and split, with the fingerprint \path{dca709407e0adb11}, the same random seed (42) and the same schedule of 151 epochs with the decay starting at step 56,592, and their learning rates match that of B1 at all 6493 logged optimizer steps. Both were trained from scratch, i.e. they did not start from any weights of B1, and both ran without interruption and skipped no optimizer step.
+
+The first run, which we simply call Model C, draws its pixels uniformly from the mask, as B1 does. It does so through the code of the B2 sampler with $\lambda = 1$, like the noise reference B2 ($\tau = 1$, $\lambda = 1$) of Section~\ref{sec:training-and-comparison-setup-of-b1}, which gives exactly the distribution of the draw of B1 but different random pixels. The second run, Model C + WESS, uses the sampler of the main B2 run, with $\tau = 1$, $\lambda = 0.25$ and a rim of $q = 2$ cells, and the loss of B2 without importance weights, since the importance weights made B2 worse (see Section~\ref{sec:importance-weighted-b2}). The two runs therefore differ only in $\lambda$, and Model C + WESS differs from B2 only in its decoder. Together with B1 and B2, they form the $2 \times 2$ design of Table~\ref{tab:the-four-runs-of-the-decoder-sampler-des}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The four runs of the decoder $\times$ sampler design, with Model C and Model C + WESS from this chapter and B1 and B2 from Chapters 4 and 5.}
+\label{tab:the-four-runs-of-the-decoder-sampler-des}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.178\linewidth}l>{\raggedright\arraybackslash}p{0.210\linewidth}>{\raggedright\arraybackslash}p{0.420\linewidth}@{}}
+\toprule
+\textbf{Run} & \textbf{Decoder} & \textbf{Sampler} & \textbf{Role} \\
+\midrule
+B1 & B1 & uniform & baseline of Model C \\
+B2 & B1 & WESS ($\tau = 1$, $\lambda = 0.25$) & cost of WESS under the decoder of B1 \\
+Model C & Model C & uniform ($\lambda = 1$) & does the added context help on its own? \\
+Model C + WESS & Model C & WESS ($\tau = 1$, $\lambda = 0.25$) & cost of WESS under the decoder of Model C \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two questions of this chapter are answered by different comparisons. The first, whether the added context helps on its own, compares Model C with B1, on which it is built. The second, whether WESS costs less under Model C, compares the cost of WESS under the two decoders: under the decoder of B1, the cost is the MAE of B2 minus that of B1, and under that of Model C, the MAE of Model C + WESS minus that of Model C. The difference of the two costs,
+\begin{equation}
+\left[(\text{Model C + WESS}) - \text{Model C}\right] - \left[\text{B2} - \text{B1}\right],
+\end{equation}
+is computed trial by trial on DiLiGenT, and a negative value means that WESS costs less under Model C than under B1. All four runs were evaluated as described in Section~\ref{sec:eval-protocol}, and on DiLiGenT every comparison is made trial by trial and reported as a mean paired difference with its standard error; a difference smaller than $\delta = 0.08$° is treated as noise. Note that $\delta$ describes the noise between two trainings of the same model, whereas Equation (6.5) combines four runs, each trained once, so its noise from training is larger than $\delta$; we come back to this when we report it.
+
+As in Chapter 5, the training loss of Model C + WESS cannot be compared with that of Model C, since each run computes it on the pixels of its own draw; only the validation, test and DiLiGenT numbers are comparable. During training, every step also logged the number of carriers kept for each object and the gradient norms of the new blocks, and Model C + WESS logged the diagnostics of the sampler of Chapter 5. The number of carriers stayed at about 35 of the 64 windows in every epoch of both runs. The gradient norms of the deformable pixel attention and of the carrier pooling with the position MLP stayed above zero at all 6493 logged steps of both runs, so no new block stopped learning, unlike the coarse branch of Section~\ref{sec:baseline-correction}. The sampler of Model C + WESS behaved like that of B2 in every epoch: its ESS rose from 0.403 in the first epoch to 0.514 in the last, against 0.403 and 0.511 for B2, and the epoch means of the two runs never differed by more than 0.005 in ESS and 0.012 in the energy tilt of the interior.
+
+\section{Results of Model C}
+\label{sec:results-of-model-c}
+
+This section answers the first question of the chapter: whether the added context helps SDM-UniPS on its own. It compares Model C with B1, on the synthetic test split and on DiLiGenT, as a whole and per object, and uses B2 ($\tau = 1$, $\lambda = 1$), the second training of B1, to judge which differences exceed the noise of training. The tables also give the results of Model C + WESS, which the next section uses to compare the cost of WESS under the two decoders. The section ends with the cost of Model C.
+
+\subsection{Results of Model C on the Synthetic Test Split}
+\label{sec:results-of-model-c-on-the-synthetic-test-split}
+
+Table~\ref{tab:validation-and-test-results-on-the-synth} lists the validation loss of the selected weights, the validation MAE and the test results of the runs of the $2 \times 2$ design and of the noise reference. Model C is more accurate than B1 on all four numbers. Its test MAE is 6.178° against 6.247°, i.e. 0.069° lower, about 15 times the difference between the two trainings of B1 (0.004°), and its test loss is 3.0\% lower. On the validation split, its loss is also 3.0\% lower and its MAE 0.123° lower, more than twice the difference between the two trainings of B1 on that split (0.051°). This is the largest gain on synthetic data of any change in this thesis so far: WTConv lowered the test MAE of Model A by 0.060° (see Section~\ref{sec:results-of-b1-on-the-synthetic-test-split}). Model C + WESS has the lowest test MAE, test loss and validation loss of all runs; we return to it in the next section.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Validation and test results on the synthetic splits of the four runs of the decoder $\times$ sampler design and of the noise reference, with the best value of each column in bold.}
+\label{tab:validation-and-test-results-on-the-synth}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Run} & \textbf{Validation loss} & \textbf{Validation MAE (°)} & \textbf{Test loss} & \textbf{Test MAE (°)} \\
+\midrule
+B1 & 0.02733 & 6.409 & 0.02560 & 6.247 \\
+B2 ($\tau = 1$, $\lambda = 1$) & 0.02707 & 6.358 & 0.02562 & 6.251 \\
+B2 & 0.02700 & 6.437 & 0.02527 & 6.279 \\
+Model C & 0.02651 & \textbf{6.286} & 0.02484 & 6.178 \\
+Model C + WESS & \textbf{0.02579} & 6.293 & \textbf{0.02395} & \textbf{6.140} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results of Model C on DiLiGenT}
+\label{sec:results-of-model-c-on-diligent}
+
+Table~\ref{tab:mean-mae-on-diligent-over-10-objects-10-} gives the mean MAE on DiLiGenT of B1, Model C and Model C + WESS at $K = 4$, 8 and 16, and the paired difference of Model C against B1 over the 100 shared trials. On DiLiGenT, the gain of Model C does not hold. At $K = 16$, Model C predicts the normals with a mean MAE of 9.79°, against 9.54° for B1. The paired difference, $+0.256 \pm 0.069$°, is three times the noise threshold $\delta = 0.08$° and 3.7 standard errors from zero, and Model C is less accurate than B1 in 64 of the 100 trials. At $K = 8$, Model C is less accurate than B1 by $0.119 \pm 0.076$°, slightly more than $\delta$. At $K = 4$, it is more accurate, by $0.272 \pm 0.101$°, but at $K = 4$ the two trainings of B1 already differ by 0.125° (Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag}), and Model C is more accurate in only 54 of the 100 trials, so this gain is about twice the noise of training at that $K$. Averaged over the three values of $K$, Model C and B1 are equally accurate, with a mean difference of $+0.034$°.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Mean MAE (°) on DiLiGenT over 10 objects $\times$ 10 trials of B1, Model C and Model C + WESS, and the paired difference of Model C against B1 with its standard error over the 100 trials, where a positive difference means less accurate than B1.}
+\label{tab:mean-mae-on-diligent-over-10-objects-10-}
+\begin{tabular}{@{}rrrrl@{}}
+\toprule
+\textbf{$K$} & \textbf{B1} & \textbf{Model C} & \textbf{Model C + WESS} & \textbf{Model C $-$ B1} \\
+\midrule
+4 & 12.43 & \textbf{12.16} & 12.27 & $-0.272 \pm 0.101$ \\
+8 & \textbf{10.39} & 10.51 & 10.49 & $+0.119 \pm 0.076$ \\
+16 & \textbf{9.54} & 9.79 & 9.70 & $+0.256 \pm 0.069$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The difference of Model C against B1 therefore grows with the number of images, from a gain at $K = 4$ to a loss at $K = 16$, which is the opposite of the trend of B1 against Model A in Chapter 4, where the gain grew with $K$. Against Model A, Model C is more accurate at $K = 4$, by $0.214 \pm 0.103$°, but not at $K = 8$ ($-0.023 \pm 0.081$°) and $K = 16$ ($+0.014 \pm 0.070$°), so at $K = 16$ Model C gives back the whole advantage that WTConv brought.
+
+\subsection{Per-object Results of Model C on DiLiGenT}
+\label{sec:per-object-results-of-model-c-on-diligent}
+
+Figure~\ref{fig:c-objects} breaks the paired difference at $K = 16$ down into the ten objects, for Model C and for the noise reference B2 ($\tau = 1$, $\lambda = 1$). As in Chapter 5, a per-object difference of Model C counts only where it clearly exceeds that of the reference. On Pot2, Model C is less accurate than B1 by 0.76°, but so is the reference, by 0.82°, so this loss is noise of training. On Harvest, Model C is less accurate by $1.39 \pm 0.05$° and the reference by 0.81°, so only part of the loss belongs to Model C. On Goblet, Buddha and Reading, in contrast, Model C is less accurate than B1 by 0.80°, 0.69° and 0.40°, while the reference is as accurate as B1 or more accurate, so these losses belong to Model C. Model C is more accurate than B1 on two objects, Pot1, by 0.95° against 0.24° for the reference, and Ball, by 0.51° against 0.23°.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_c_objects}
+\caption{Paired MAE difference against B1 on each DiLiGenT object at $K = 16$, for Model C and for the noise reference B2 ($\tau = 1$, $\lambda = 1$), with error bars of $\pm$ one paired standard error over the 10 trials and the noise threshold of $\pm 0.08$° shaded (positive means less accurate than B1).}
+\label{fig:c-objects}
+\end{figure}
+
+Unlike in Chapters 4 and 5, Ball does not drive the mean. Without Ball, a check we made after seeing Figure~\ref{fig:c-objects}, Model C is less accurate than B1 by $0.341 \pm 0.071$°, three times the difference of the noise reference on the same nine objects (0.110°). The loss of Model C at $K = 16$ is therefore spread over several objects, Goblet, Buddha, Reading and part of Harvest, and is not the effect of a single one. We did not examine what these objects have in common that makes Model C less accurate on them.
+
+\subsection{Training Cost of Model C}
+\label{sec:training-cost-of-model-c}
+
+Model C has 6.4\% more parameters than B1 (Section~\ref{sec:tensor-shapes-in-the-decoder-of-model-c}), and it took much longer to train. On the same RTX 5090 and over the same 151 epochs, Model C took 54.7 hours, against 33.7 hours for B1, i.e. 62.7\% more, or about 21.8 minutes per epoch against 13.4. The second run of the same architecture, Model C + WESS, took only 45.1 hours, 33.9\% more than B1. The sampler cannot explain the gap of 9.7 hours between the two runs, since it adds at most about 2\% to the training time (see Section~\ref{sec:training-cost-of-b2}), and the two runs already differed in the time per optimizer step measured 100 steps into training, 2.90 seconds for Model C and 2.32 seconds for Model C + WESS, against 1.74 seconds for B1. The gap must therefore come from the conditions on the machine during the runs, which we did not record, and the cost of Model C in training time lies somewhere between about 34\% and 63\%. We did not profile which of the new blocks costs most.
+
+\section{Cost of WESS under the Decoder of Model C}
+\label{sec:cost-of-wess-under-the-decoder-of-model-c}
+
+This section answers the second question of the chapter: whether WESS costs less under Model C than under B1. Before the training of Model C + WESS had finished, we wrote down the rule by which we would answer it: the cost of WESS under Model C, i.e. the paired difference of Model C + WESS against Model C on DiLiGenT at $K = 16$, is compared with its cost under B1, the difference of B2 against B1, and if it is smaller by more than the noise threshold $\delta = 0.08$°, i.e. if Equation (6.5) is below $-0.08$°, Model C relieves the sample-set cost. Table~\ref{tab:cost-of-wess-under-the-decoder-of-model-} gives the cost under Model C and Equation (6.5) at every $K$; the cost under B1 is that of B2 in Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Cost of WESS under the decoder of Model C, the change of the cost from B1 to Model C (Equation (6.5)) and the difference of Model C + WESS against B1, as paired MAE differences (°) on DiLiGenT with their standard errors over the 100 trials, where a negative value means more accurate.}
+\label{tab:cost-of-wess-under-the-decoder-of-model-}
+\begin{tabular}{@{}rlll@{}}
+\toprule
+\textbf{$K$} & \textbf{Model C + WESS $-$ Model C} & \textbf{Equation (6.5)} & \textbf{Model C + WESS $-$ B1} \\
+\midrule
+4 & $+0.105 \pm 0.076$ & $-0.210 \pm 0.106$ & $-0.167 \pm 0.078$ \\
+8 & $-0.021 \pm 0.065$ & $-0.388 \pm 0.091$ & $+0.098 \pm 0.072$ \\
+16 & $-0.096 \pm 0.043$ & $-0.514 \pm 0.082$ & $+0.160 \pm 0.068$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under B1, WESS cost $0.418 \pm 0.078$° at $K = 16$ (Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag}). Under Model C, it costs nothing: Model C + WESS is even slightly more accurate than Model C, by $0.096 \pm 0.043$°, and more accurate in 56 of the 100 trials. The cost therefore changes by $-0.514 \pm 0.082$°, more than six times the threshold of the rule, and the rule is met: by the criterion we set, Model C relieves the cost of WESS. The change has the same sign at every $K$, $-0.210$° at $K = 4$ and $-0.388$° at $K = 8$. The synthetic splits tell the same story (Table~\ref{tab:validation-and-test-results-on-the-synth}). Under B1, WESS lowered the losses by about 1\% but raised the test MAE by 0.032°; under Model C, it lowers the validation loss by 2.7\%, the test loss by 3.6\% and the test MAE by 0.038°, so that Model C + WESS is the most accurate of all runs on the test split. On DiLiGenT, however, Model C + WESS is still less accurate than B1 at $K = 16$, by $0.160 \pm 0.068$°, twice $\delta$, and at $K = 8$, by $0.098 \pm 0.072$°. WESS no longer harms Model C, but it does not make Model C better than B1 on real objects.
+
+\subsection{Checks of the Verdict}
+\label{sec:checks-of-the-verdict}
+
+We made three checks after seeing the result, so they are not part of the rule. First, the change does not depend on the particular training of B1. B1 enters Equation (6.5) once, so a run of B1 that happened to be accurate would make the cost of WESS under B1 look larger. Replacing B1 with its second training, B2 ($\tau = 1$, $\lambda = 1$), gives a change of $-0.438 \pm 0.081$° at $K = 16$, still more than five times $\delta$.
+
+Second, the change is not spread evenly over the objects. It is negative on seven of the ten objects, but only five of them exceed $\delta$, and three carry most of it: Ball ($-2.31$°), Harvest ($-1.34$°) and Pot2 ($-0.92$°). On Ball, WESS cost 2.20° under B1, for the reason given in Section~\ref{sec:per-object-results-of-b2-on-diligent}, and costs nothing under Model C ($-0.11$°). Leaving out any single object keeps the change between $-0.60$° and $-0.31$°, so no single object decides it, but without Ball, Harvest and Pot2 together, the change on the other seven objects is only $-0.080 \pm 0.047$°, at the noise threshold.
+
+Third, two of these three objects are those on which the trainings of this chapter are least reliable. On Harvest and Pot2, the second training of B1 differs from the first by about 0.8° (Figure~\ref{fig:c-objects}), and on Harvest, Model C itself is less accurate than B1 by 1.39°. A run of Model C that happened to be inaccurate on an object makes the cost of WESS under Model C look smaller there, since Model C enters Equation (6.5) with a minus sign, and Model C was trained only once, so we cannot replace it with a second training as we did for B1.
+
+\subsection{Scope of the Verdict}
+\label{sec:scope-of-the-verdict}
+
+The rule is met, but what it shows is narrower than its wording. Three limits apply. First, Equation (6.5) combines four runs, each trained once. If each carries a noise of training of about the size of $\delta$, independently of the others, the noise of the change is about $2 \times 0.076 \approx 0.15$°. The change at $K = 16$, $-0.514$°, is about three times this rougher estimate, but most of it comes from three objects, two of which are the least reliable ones. Second, the run of Model C sat on the poor side of B1 at $K = 16$ ($+0.256$°, Section~\ref{sec:results-of-model-c-on-diligent}). If this run was unlucky, rather than Model C being worse in general, the cost of WESS under Model C looks smaller than it is, and the change looks larger. Third, the rule measures the cost of WESS in accuracy, not the sample-set bias itself. We did not run the probe of Section~\ref{sec:gradient-variance-and-sample-set-bias} on Model C, so we do not know whether its gradients are less biased by a concentrated draw. As explained in Section~\ref{sec:motivation-dense-context-for-the-drawn-pixels}, the drawn pixels of Model C still attend to each other, so Model C can make term (B) of Equation (5.12) smaller but cannot remove it.
+
+What the four runs do support is that the cost of WESS depends on the decoder. Under the decoder of B1, a concentrated draw costs 0.42° at $K = 16$; under that of Model C, whose drawn pixels also read the dense GLC and the carriers, the same draw costs nothing on average. This agrees with the explanation of Chapter 5, that the cost comes from the context that the drawn pixels give each other, but it does not prove it, and it does not show that the cost is gone for every object or for every training of Model C.
+
+In short, this chapter asked whether giving the drawn pixels context from the dense feature map helps SDM-UniPS, and whether it makes WESS less costly. On the first question, the answer depends on the data. On the synthetic test split, Model C is more accurate than B1 on all four numbers, with a test MAE 0.069° lower, the largest gain of any change so far. On DiLiGenT, however, it is more accurate only at $K = 4$, where the gain is within twice the noise of training, and less accurate at $K = 8$ and 16, by $0.256 \pm 0.069$° at $K = 16$, so that it gives back the whole advantage that WTConv had over Model A; this loss is spread over several objects. On the second question, the rule that we wrote down before the training of Model C + WESS had finished was met: WESS cost 0.418° under B1 at $K = 16$ and nothing under Model C, a change of $-0.514 \pm 0.082$°. The cost of WESS therefore depends on the decoder, as the diagnosis of Chapter 5 led us to expect, but most of the change comes from three objects, two of which are the least reliable ones, and Model C + WESS is still less accurate than B1 on DiLiGenT at $K = 16$. Several limits apply to these conclusions. Every configuration was trained once. The deformable pixel attention, the carriers and the position embedding that comes with them were never tested separately, so no result can be credited to one of them. The reach $s = 4$, the $P = 4$ points, the 64 carriers and the $L = 2$ layers were reasoned, not tuned. Model C costs 6.4\% more parameters and between about 34\% and 63\% more training time. Finally, we did not measure whether Model C reduces the sample-set bias itself. This last limit goes back to the mistake admitted in Section~\ref{sec:motivation-dense-context-for-the-drawn-pixels}: the drawn pixels of Model C still attend to each other, so the loss of every pixel still depends on which other pixels were drawn with it, and Model C can at most make term (B) of Equation (5.12) smaller. The next chapter therefore returns to the design that we rejected for Model C and builds a decoder in which the drawn pixels no longer attend to each other, so that the context of each pixel no longer depends on the draw.
 
 \end{document}

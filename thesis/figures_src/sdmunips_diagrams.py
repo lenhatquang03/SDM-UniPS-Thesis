@@ -146,7 +146,7 @@ def fig_encoder(t, out):
     bx, bw, bh = gx0 + 0.2, 1.95, 0.55
     lx, lw_ = bx + bw + 0.45, 1.75
     rows = [5.15, 3.9, 2.65, 1.4]
-    stages = [('96 × 64²', 0), ('192 × 32²', 1), ('384 × 16²', 2), ('768 × 8²', 4)]
+    stages = [('96 × 64²', 0), ('192 × 32²', 2), ('384 × 16²', 3), ('768 × 8²', 5)]
     for i, ((lab, nblk), yy) in enumerate(zip(stages, rows)):
         feature(ax, bx, yy, bw, bh, f'$B^{{({i + 1})}}$  {lab}')
         if i < 3:
@@ -217,11 +217,11 @@ def fig_decoder(t, out):
     g1, g1w = 4.05, 5.2
     group(ax, g1, 1.0, g1w, 4.0, 'Light-axis aggregation', n=3)
     l1x, mw_ = g1 + 0.15, 1.5
-    module(ax, l1x, ym - bh / 2, mw_, bh, 'Light axis\n×1', transformer=True)
+    module(ax, l1x, ym - bh / 2, mw_, bh, 'Light axis\n×2', transformer=True)
     arrow(ax, ix + iw, ym, l1x, ym)
     label(ax, l1x + mw_ / 2, ym - bh / 2 - 0.1, '(2048, K, 256)')
     l2x = l1x + mw_ + 0.5
-    module(ax, l2x, ym - bh / 2, mw_, bh, 'Light axis\n×2', transformer=True)
+    module(ax, l2x, ym - bh / 2, mw_, bh, 'Light axis\n×3', transformer=True)
     arrow(ax, l1x + mw_, ym, l2x, ym)
     label(ax, (l1x + mw_ + l2x) / 2, ym + bh / 2 + 0.12, '+ raw obs. → (2048, K, 259)', va='bottom')
     pmx, pmw = l2x + mw_ + 0.3, 0.8
@@ -237,7 +237,7 @@ def fig_decoder(t, out):
     g2, g2w = g1 + g1w + 0.2, 2.4
     group(ax, g2, 1.0, g2w, 4.0, 'Spatial-axis\ncommunication', n=3)
     spx, spw = g2 + (g2w - 1.6) / 2, 1.6
-    module(ax, spx, ym - bh / 2, spw, bh, 'Spatial axis\n×1', transformer=True)
+    module(ax, spx, ym - bh / 2, spw, bh, 'Spatial axis\n×2', transformer=True)
     arrow(ax, pmx + pmw, ym, spx, ym)
     label(ax, spx + spw / 2, ym - bh / 2 - 0.1, '(1, 2048, 384)')
     tokens(ax, g2 + (g2w - 1.3) / 2, 1.95, 6, TOKEN_AFTER, s=0.17)
@@ -441,7 +441,7 @@ def fig_aggregation(out):
     # first light-axis Transformer
     l1x, lw_ = tx + 0.4, 1.5
     arrow(ax, tx + 0.1, ym, l1x, ym)
-    module(ax, l1x, ym - bh / 2, lw_, bh, 'Light axis\n×1', transformer=True)
+    module(ax, l1x, ym - bh / 2, lw_, bh, 'Light axis\n×2', transformer=True)
     t1 = l1x + lw_ + 0.4
     arrow(ax, l1x + lw_, ym, t1 - 0.1, ym)
     t1e = tokens(ax, t1, ym - s / 2, 5, FEAT, s=s, gap=gap)
@@ -459,7 +459,7 @@ def fig_aggregation(out):
     # second light-axis Transformer
     l2x = cx + cw + 0.4
     arrow(ax, cx + cw, ym, l2x, ym)
-    module(ax, l2x, ym - bh / 2, lw_, bh, 'Light axis\n×2', transformer=True)
+    module(ax, l2x, ym - bh / 2, lw_, bh, 'Light axis\n×3', transformer=True)
 
     # PMA: a learned seed attends to the K tokens and returns their weighted sum
     gx0, gx1, gy0, gy1 = l2x + lw_ + 0.35, 12.7, 1.2, 4.4
