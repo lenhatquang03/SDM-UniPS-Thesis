@@ -1,7 +1,132 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
 
-\label{app:hyperparameters}
-% TODO
+This appendix collects the settings of every run in this thesis in one place. Table~\ref{tab:training-settings-shared-by-every-run-of} gives the training settings that all runs share, Table~\ref{tab:architecture-settings-of-model-a-and-the} the architecture of Model A together with what each later model replaces or adds, Table~\ref{tab:the-thirteen-trained-runs-with-the-chapt} what distinguishes each of the thirteen runs, and Table~\ref{tab:evaluation-settings-of-the-validation-sp} the evaluation settings. The settings themselves are explained where they are first used, in Chapter 3 for the shared ones and in Chapters 4 to 7 for those of each change, and every table names the section in which a setting is explained; this appendix only gathers them.
+
+\section{Shared Training Settings}
+\label{sec:shared-training-settings}
+
+Every run was trained with the settings of Table~\ref{tab:training-settings-shared-by-every-run-of}, on the same RTX 5090 (see Section~\ref{sec:hardware-settings}). They follow the paper wherever our hardware allowed it, with the two departures explained in Section~\ref{sec:training-pipeline}: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Training settings shared by every run of the thesis, with the section that explains each of them.}
+\label{tab:training-settings-shared-by-every-run-of}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.185\linewidth}>{\raggedright\arraybackslash}p{0.533\linewidth}>{\raggedright\arraybackslash}p{0.217\linewidth}@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} & \textbf{Explained in} \\
+\midrule
+Training objects & 3450 (1668 from hdlong-complexv1 and MerlMix, 1782 from PolarPS); pool fingerprint \path{dca709407e0adb11} & Section~\ref{sec:object-pool-and-splits} \\
+Random seed & 42 & Section~\ref{sec:hardware-settings} \\
+Images per object & $K = 10$ & Section~\ref{sec:objects-to-samples} \\
+Resolutions & training $R = 512$, canonical $G = 256$, so $P = 2$ & Section~\ref{sec:scale-invariant-spatial-light-feature-encoder} \\
+Augmentation & horizontal and vertical flips, each with probability 0.5, independently; each image divided by a scalar drawn uniformly between its mean and maximum foreground intensity & Section~\ref{sec:objects-to-samples} \\
+Decoded pixels per object & $m = 2048$ & Section~\ref{sec:training-pipeline} \\
+Loss & mean of $\lVert \hat{n}_i - n_i \rVert^2$ over the decoded pixels & Section~\ref{sec:training-pipeline} \\
+Batch & 2 objects per micro-batch, gradients of 4 micro-batches accumulated, effective batch 8 & Section~\ref{sec:training-pipeline} \\
+Optimizer & AdamW, $\beta_1 = 0.9$, $\beta_2 = 0.999$, peak learning rate $10^{-4}$, weight decay 0.05 & Section~\ref{sec:training-pipeline} \\
+Schedule & WSD: linear warmup over 5 epochs, constant at $10^{-4}$, cosine decay to 1\% of the peak from step 56,592 to step 65,232 & Section~\ref{sec:training-pipeline} \\
+Length & 151 epochs of 432 optimizer steps & Section~\ref{sec:training-pipeline} \\
+Gradient clipping & global norm 1.0 & Section~\ref{sec:training-pipeline} \\
+Precision & bfloat16 mixed precision & Section~\ref{sec:training-pipeline} \\
+Skipped steps & non-finite gradient, or a norm above 100 times the median of the last 200 applied steps; the run stops after 20 skips in a row or more than 30\% of the last 200 steps & Section~\ref{sec:training-pipeline} \\
+Model selection & weights with the lowest validation loss, checked after every epoch; no early stopping & Section~\ref{sec:eval-protocol} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Model A is the only run whose schedule was not set in advance. It was launched for 200 epochs with the decay triggered automatically once the validation loss had not improved by more than 0.5\% for ten consecutive epochs, after at least 40 epochs; the trigger fired at step 56,592 and shortened the run to 151 epochs. Every later run was given this schedule explicitly, so all thirteen runs have the same learning rate at every step.
+
+\section{Architecture Settings}
+\label{sec:architecture-settings}
+
+Table~\ref{tab:architecture-settings-of-model-a-and-the} lists the architecture of Model A as described in Section~\ref{sec:sdm-walkthrough} and, below it, what B1, Model C and the decoupled decoder change. B2 and its variants use the architecture of B1 unchanged, since WESS changes only which pixels are drawn in training.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Architecture settings of Model A and the changes of the later models, with the section that explains each of them.}
+\label{tab:architecture-settings-of-model-a-and-the}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.223\linewidth}>{\raggedright\arraybackslash}p{0.445\linewidth}>{\raggedright\arraybackslash}p{0.266\linewidth}@{}}
+\toprule
+\textbf{Part} & \textbf{Setting} & \textbf{Explained in} \\
+\midrule
+Backbone & ConvNeXt-T: stem and 4 stages of 3, 3, 9 and 3 blocks with 96, 192, 384 and 768 channels; $7 \times 7$ depthwise convolutions & Section~\ref{sec:scale-invariant-spatial-light-feature-encoder} \\
+Light-axis communication in the encoder & 0, 2, 3 and 5 Transformer blocks after stages 1 to 4, each as wide as its stage (192, 384 or 768 channels, with a feed-forward layer of the same width), 8 heads & Section~\ref{sec:scale-invariant-spatial-light-feature-encoder} \\
+Fusion head & UPerNet with PPM, 256 channels; GroupNorm with 32 groups before each of its 12 ReLUs & Section~\ref{sec:baseline-correction} \\
+GLC & 256 channels at a quarter of the resolution, $128 \times 128$ at $R = 512$; Gaussian smoothing only when $P > 4$, i.e. never at $R = 512$ & Section~\ref{sec:deviations} \\
+Light-axis aggregation & first Transformer: 2 blocks of 256 channels; second Transformer: 3 blocks of 384 channels; PMA with one learned seed & Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer} \\
+Spatial-axis communication & $L = 2$ Transformer blocks of 384 channels & Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer} \\
+Transformer blocks of the decoder & 8 heads, feed-forward width 1024; attention dropout 0.1 in every Transformer block (training only) & Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer} \\
+Prediction head & MLP $384 \to 192 \to 3$ with a ReLU, followed by L2 normalization & Section~\ref{sec:normal-prediction-head} \\
+Parameters of Model A & 62,759,855 & Section~\ref{sec:tensor-shapes-in-a-stage-1-layer} \\
+B1: depthwise convolutions & WTConv with the Haar basis, $5 \times 5$ kernels, 3, 3, 2 and 1 cascade levels in stages 1 to 4; 63,835,535 parameters & Section~\ref{sec:wavelet-convolution}; Section~\ref{sec:number-of-cascade-levels-per-stage} \\
+Model C: deformable pixel attention & reach $s = 4$ GLC cells, $G = 4$ groups of $P = 4$ points, 8 heads of 32 channels, MLP $256 \to 1024 \to 256$ & Section~\ref{sec:deformable-pixel-attention} \\
+Model C: carrier tokens & $8 \times 8$ windows, at most 64 carriers (empty windows dropped), position MLP $2 \to 512 \to 384$, $L = 2$ layers of hierarchical attention; 67,890,845 parameters & Section~\ref{sec:carrier-tokens} \\
+Decoupled decoder & context set of $m_U = 2048$ pixels drawn uniformly without replacement; no new parameters (63,835,535, as B1); training only & Section~\ref{sec:decoupled-context-and-query-sets} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Note that $P$ has two meanings in this thesis, as in the papers it comes from: in Chapter 3 it is the ratio $R / G$ of the training and canonical resolutions, and in Chapter 6 the number of points read per group by the deformable pixel attention. Table~\ref{tab:architecture-settings-of-model-a-and-the} names both explicitly.
+
+\section{Settings of Each Run}
+\label{sec:settings-of-each-run}
+
+Table~\ref{tab:the-thirteen-trained-runs-with-the-chapt} lists the thirteen trained runs in the order of Chapters 3 to 7, with the model each of them trains and the rule by which it draws the $m = 2048$ decoded pixels in training. Everything not listed is the same for all runs.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The thirteen trained runs, with the chapter that reports each of them, its model and its training draw.}
+\label{tab:the-thirteen-trained-runs-with-the-chapt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.159\linewidth}l>{\raggedright\arraybackslash}p{0.176\linewidth}>{\raggedright\arraybackslash}p{0.472\linewidth}@{}}
+\toprule
+\textbf{Run} & \textbf{Chapter} & \textbf{Model} & \textbf{Training draw} \\
+\midrule
+Model A & 3 & Model A & uniform, without replacement \\
+B1 & 4 & B1 & uniform, without replacement \\
+B2 ($\tau = 1$, $\lambda = 1$) & 4, 5 & B1 & WESS code with $\lambda = 1$, i.e. uniform \\
+B2 ($\tau = 2$, $\lambda = 0.25$) & 5 & B1 & WESS, $\tau = 2$, $\lambda = 0.25$ \\
+B2 & 5 & B1 & WESS, $\tau = 1$, $\lambda = 0.25$ \\
+B2 ($\tau = 1$, $\lambda = 0$) & 5 & B1 & WESS, $\tau = 1$, $\lambda = 0$ \\
+B2 ($\tau = 0.5$, $\lambda = 0.25$) & 5 & B1 & WESS, $\tau = 0.5$, $\lambda = 0.25$ \\
+B2-IW & 5 & B1 & WESS, $\tau = 1$, $\lambda = 0.25$, with replacement and importance weights \\
+Model C & 6 & Model C & WESS code with $\lambda = 1$, i.e. uniform \\
+Model C + WESS & 6 & Model C & WESS, $\tau = 1$, $\lambda = 0.25$ \\
+Model D & 7 & B1 with the decoupled decoder & queries by the WESS code with $\lambda = 1$, i.e. uniform \\
+Model D + WESS-IW & 7 & B1 with the decoupled decoder & queries by WESS, $\tau = 1$, $\lambda = 0.25$, with replacement and importance weights \\
+Model D + shuffled WESS-IW & 7 & B1 with the decoupled decoder & as Model D + WESS-IW, with the energy map permuted at every draw and its temperature matched to the ESS of the real map \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every draw by WESS uses the settings of Section~\ref{sec:wavelet-energy-saliency-sampling} apart from $\tau$ and $\lambda$: the energy of the raw level-1 sub-bands of the first WTConv layer of stage 1, reduced over the $K$ images by the mean of the top 2, a rim of $q = 2$ cells excluded from the reweighting, and a uniform draw for any object whose interior holds fewer than 256 pixels. Without importance weights, WESS draws without replacement, and the importance weights are those of Equation (5.13), at most $1/\lambda = 4$.
+
+\section{Evaluation Settings}
+\label{sec:evaluation-settings}
+
+Table~\ref{tab:evaluation-settings-of-the-validation-sp} gives the settings of the three evaluation sets of Section~\ref{sec:eval-protocol}. They are the same for every run, and none of them depends on the sampler or the decoder used in training.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Evaluation settings of the validation split, the test split and DiLiGenT.}
+\label{tab:evaluation-settings-of-the-validation-sp}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.120\linewidth}>{\raggedright\arraybackslash}p{0.259\linewidth}>{\raggedright\arraybackslash}p{0.260\linewidth}>{\raggedright\arraybackslash}p{0.266\linewidth}@{}}
+\toprule
+\textbf{Setting} & \textbf{Validation} & \textbf{Test} & \textbf{DiLiGenT} \\
+\midrule
+Objects & 431 synthetic & 431 synthetic & 10 real \\
+Renders or trials & 1 fixed render per object & 5 fixed renders per object & 10 trials per object and $K$ \\
+Images per object & 10 & 10 & $K = 4$, 8 and 16 of the 96, drawn with the seed 2024 \\
+Pixels scored & 2048 fixed pixels, drawn uniformly outside the network & 2048 fixed pixels, drawn uniformly outside the network & every pixel inside the mask, decoded in sets of 2048 \\
+Used for & selecting the weights of a run, after every epoch & one evaluation of the selected weights, after the last epoch & the main comparison, paired trial by trial, with $\delta = 0.08$° \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \end{document}
