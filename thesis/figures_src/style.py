@@ -16,7 +16,8 @@ FS_MARKER = 6.5  # number inside a red modification marker
 # Plot series colours, in order. A model keeps its colour in every figure.
 SERIES = ['#70AD47', '#ED7D31', '#4472C4', '#C00000', '#7F7F7F']
 # Fixed with the first results plot (Chapter 4, 2026-11-29); use these in every later figure.
-MODEL_COLORS = {'Model A': SERIES[4], 'B1': SERIES[0], 'B2': SERIES[1], 'C': SERIES[2]}
+MODEL_COLORS = {'Model A': SERIES[4], 'B1': SERIES[0], 'B2': SERIES[1], 'C': SERIES[2],
+                'D': SERIES[3]}   # Model D added with Chapter 7 (2026-12-06)
 
 TEXT_GREY = '#404040'
 

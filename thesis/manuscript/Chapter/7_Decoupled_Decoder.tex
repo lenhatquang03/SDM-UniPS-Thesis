@@ -1,16 +1,305 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
 
-% Outline: thesis_outline.md, Ch 7 (RQ4).
-\section{Design}
-% TODO
-\section{Pre-Training Check}
-% TODO
-\section{The Decoupled 2x2}
-% TODO
-\section{Shuffled-Energy Run}
-% TODO
-\section{Why the Adaptive Sampler Was Deferred}
-% TODO
+In this chapter, we introduce and test the decoupled decoder, our last change to SDM-UniPS, which again concerns the pixel-sampling Transformer marked 3 in Figure~\ref{fig:sdmunips-overview}. In a training step, the decoupled decoder draws the pixels that give context separately from the pixels that enter the loss: a uniform context set attends to itself, and each query, drawn by the sampler under study, attends only to the context set and to itself. The chapter opens with the two terms by which Chapter 5 separated the training loss of WESS from the loss that the evaluation measures, and shows how the decoupled decoder removes both and where it falls short of a training that matches the evaluation. After fitting the decoupled decoder into B1 with the real tensor shapes, we check with the gradient probe of Chapter 5 that it behaves as derived, and describe three trainings of it: Model D with a uniform draw, Model D + WESS-IW, and a control whose energy map is shuffled. We then compare them with B1 on the synthetic test split and on DiLiGenT, and test, by two rules fixed in advance, whether WESS-IW helps under the decoupled decoder and whether its gain comes from where the energy map places the draw. The answer is mixed. Under the decoupled decoder, WESS-IW is more accurate on DiLiGenT than a uniform draw, and a draw of the same concentration placed at random is not, but the decoupled decoder makes a uniform draw less accurate than B1 by about as much, so that Model D + WESS-IW is only as accurate as B1.
+
+\section{Motivation: Separating the Context Set from the Query Set}
+\label{sec:motivation-separating-the-context-set-from-the-query-set}
+
+During the training of SDM-UniPS, one draw of $m = 2048$ pixels does two jobs at once. It chooses which pixels enter the loss, and it also sets the context in which each of them is predicted, because in the spatial-axis communication of the pixel-sampling Transformer every drawn pixel attends to the others (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}). With the uniform training draw of B1, both jobs match the evaluation, whose decoded pixels are also spread uniformly over the object, so the second job goes unnoticed. With WESS, in contrast, both change together, and Chapter 5 showed what this costs: with a non-uniform draw, the expected training loss is no longer the loss that the evaluation measures. Equation (5.12) splits the difference into two terms, the shifted target, term (A), which comes from how often each pixel enters the loss, and the sample-set bias, term (B), which comes from the other pixels it is drawn with. As long as either term remains, a model trained with WESS is trained towards a different objective from the one it is evaluated on, and its accuracy cannot tell whether supervising the pixels with a high energy more often helps. B2-IW removed the shifted target with importance weights, but the probe of Section~\ref{sec:gradient-variance-and-sample-set-bias} found that the sample-set bias shifts the expected gradient by about the noise of one training step, whether the energy map is real or shuffled. In Model C, every drawn pixel also read context that is the same whatever the draw, and WESS cost less than under B1, but the drawn pixels still attended to each other, so the sample-set bias remained. None of our runs so far has therefore trained WESS towards the objective it is evaluated on, and the question of Chapter 5, whether supervising the pixels with a high energy more often helps SDM-UniPS, is still open.
+
+Our aim in this chapter is to remove both terms, so that a model trained with WESS is trained towards what it is evaluated on. The importance weights of B2-IW already remove the shifted target, and to remove the sample-set bias we gave the two jobs of the draw to two separate draws. For each object, a context set of 2048 pixels is drawn uniformly, and its pixels attend to each other exactly as the drawn pixels of B1 do. A query set of 2048 pixels is drawn by the sampler under study, and each query attends to the context set and to itself, but never to another query, while the context set never attends to the queries. Only the queries enter the loss. We call this the decoupled decoder. We let Model D be B1 with the decoupled decoder and a uniform query draw, and Model D + WESS-IW the same model with its queries drawn by WESS with importance weights, as in B2-IW. The decoupled decoder follows the idea behind the first design of Model C, which we rejected in Section~\ref{sec:motivation-dense-context-for-the-drawn-pixels}: drawn pixels that do not attend to each other. Its context, however, is a second set of pixels rather than a set of carrier tokens, so each query still reads other pixels of the same object, as in SDM-UniPS. We chose this design for two reasons. First, it removes the sample-set bias at its source: the context of a query is drawn uniformly and independently of the queries, so the companions of every supervised pixel are drawn uniformly, as in the evaluation, whatever the sampler is, and with the importance weights every pixel also counts as often as in the evaluation. Second, the decoupled decoder reuses the two attention blocks of B1 with different inputs, so it adds no parameters, and validation, test and DiLiGenT decode exactly as in B1. As Section~\ref{sec:decoupled-context-and-query-sets} shows, however, removing the sample-set bias in this way changes the path along which the loss of a pixel is computed, and this leaves a gap between training and evaluation of its own, which we noticed before training and keep as a limitation of the design.
+
+The decoupled decoder lets us put the question of Chapter 5 to WESS again, this time without the sample-set bias. Under the decoder of B1, WESS-IW made SDM-UniPS less accurate, by $0.536$° on DiLiGenT at $K = 16$ (Section~\ref{sec:importance-weighted-b2}), and Chapter 5 traced this cost to the sample-set bias. If that diagnosis is right, WESS-IW should no longer cost accuracy under the decoupled decoder, and this chapter asks two questions about it. First, once the sample-set bias is gone, is a model trained with WESS-IW more accurate than the same model trained with a uniform draw, i.e. is Model D + WESS-IW more accurate than Model D? Second, if it is, does the gain come from where the energy map places the draw on the object, or only from how concentrated the draw is? For the second question, we also trained the model with a draw that is as concentrated as that of WESS-IW but placed at random on the object.
+
+\section{Decoupled Context and Query Sets}
+\label{sec:decoupled-context-and-query-sets}
+
+The decoupled decoder changes only which pixels attend to which in the spatial-axis communication of a training step. The light-axis aggregation, the $L$ Transformer blocks of the spatial-axis communication and the prediction head keep the weights and the role they have in B1, and the evaluation does not use the decoupled decoder at all. For one object with $N$ pixels inside the mask, a training step takes the five steps below, Figure~\ref{fig:d-attention} compares the resulting attention with that of B1, and Figure~\ref{fig:d-decoder} follows the data of one training step through the decoder. The concrete sizes of the two sets and the real tensor shapes are given in the next section.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_d_attention}
+\caption{Which pixels attend to which in one layer of the spatial-axis communication, drawn for a few pixels: (a) in B1, every drawn pixel attends to every drawn pixel; (b) in the decoupled decoder, the context pixels attend to each other, and each query attends to the context pixels and to itself; each row shows which pixels the pixel of that row attends to.}
+\label{fig:d-attention}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_d_decoder}
+\caption{The decoupled decoder in one training step, drawn with $L = 2$ layers: the context set and the query set are drawn separately, pass through the same light-axis aggregation, and in each layer the context set attends to itself while the queries attend to the context set of the previous layer and to themselves; only the queries reach the prediction head and the loss.}
+\label{fig:d-decoder}
+\end{figure}
+
+\textbf{Two draws.} The sampler under study draws the query set $Q$ of $m$ pixels $s_1, \dots, s_m$, each a random pixel index with $P(s_k = i) = p_i$. Independently of the queries, a context set $U$ of $m_U$ pixels is drawn uniformly from the mask, without replacement, and the two sets may share pixels. In Model D the queries are drawn uniformly as well, with $p_i = 1/N$ and without replacement, as in B1. In Model D + WESS-IW, $p_i$ is the probability of Equation (5.3), and the queries are drawn with replacement, as in B2-IW.
+
+\textbf{Light-axis aggregation.} Every pixel of both sets goes through the light-axis aggregation of B1, which turns the $K$ tokens of the pixel into one vector of $C$ channels (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}). This step works on each pixel separately, so the vector of a pixel does not depend on which other pixels were drawn. We write $U^{(0)}$ for the $m_U$ vectors of the context set and $q_j^{(0)}$ for the vector of query $j$.
+
+\textbf{Context self-attention.} In layer $l$ of the spatial-axis communication, the context set goes through the Transformer block $\mathcal{T}_l$ exactly as the drawn pixels of B1 do, $U^{(l)} = \mathcal{T}_l(U^{(l-1)})$, so every context pixel attends to all context pixels. The context set never attends to the queries, and as a result it is the same whatever the queries are. Since the queries of layer $l$ read the context set of layer $l - 1$, the context set of the last layer, $U^{(L)}$, is never read, and it is not computed.
+
+\textbf{Query attention.} In the same layer, each query is updated by the same block $\mathcal{T}_l$, with the query as the only query token and with the keys and values taken from the context set of the previous layer together with the query itself, $[U^{(l-1)}; q_j^{(l-1)}]$. The softmax of the attention in Section~\ref{sec:scale-invariant-spatial-light-feature-encoder} therefore runs over $m_U + 1$ tokens for every query, and the rest of the block (residual connection and feed-forward layers) is applied as in B1. A query never attends to another query. Since the blocks are those of B1 called with different inputs, the decoupled decoder adds no parameters: every weight it uses is a weight of B1, so Model D has exactly the parameters of B1.
+
+\textbf{Head and loss.} The prediction head of B1 turns the last vector of query $j$, $q_j^{(L)}$, into the unit normal $\hat{n}_{s_j}$, and only the queries enter the loss, $L_{\mathrm{D}} = \frac{1}{m} \sum_{k=1}^{m} w_{s_k}\, \mathcal{L}_{s_k}(s_k, U)$, where $\mathcal{L}_i(i, U) = \lVert \hat{n}_i - n_i \rVert^2$ is the loss of pixel $i$ decoded against the context set $U$, and the weight $w_i$ is that of Equation (5.13), $w_i = 1/(N p_i)$, for WESS-IW and 1 for a uniform draw. The context pixels get no loss of their own, but they receive a gradient through the queries that attend to them.
+
+For a given object, render and set of network weights, two things are random in $L_{\mathrm{D}}$: the identities of the queries $s_k$ and the context set $U$. Because $U$ is drawn independently of the queries and no query attends to another query, the loss of query $s_k$ depends only on $s_k$ and on $U$, and not on the other queries, unlike the loss $\mathcal{L}_i(i, S_{-k})$ of Equation (5.11). Each term of $L_{\mathrm{D}}$ therefore takes the value $w_i\, \mathcal{L}_i(i, U)$ with probability $p_i$, and the expected training loss is
+\begin{equation}
+\mathrm{E}\left[L_{\mathrm{D}}\right] = \sum_{i=1}^{N} p_i\, \frac{1}{N p_i}\, \mathrm{E}_{U}\left[\mathcal{L}_i(i, U)\right] = \frac{1}{N} \sum_{i=1}^{N} \mathrm{E}_{U}\left[\mathcal{L}_i(i, U)\right],
+\end{equation}
+where $\mathrm{E}_U$ averages over the uniform context set.
+
+Equation (7.1) is the counterpart of Equation (5.11) under the decoupled decoder, and it shows that both terms of Equation (5.12) are gone. Its right-hand side no longer contains the probabilities $p_i$ of the sampler: every pixel inside the mask counts equally, as in $L_{\mathrm{eval}}$, and the companions of every pixel, the context set, are drawn uniformly whatever the sampler is, as in the evaluation. The reasons are short. Term (A) weights the loss of pixel $i$ by how much more often the sampler supervises it than a uniform draw does, $p_i - 1/N$. With the importance weights, pixel $i$ enters the loss with probability $p_i$ but with weight $w_i = 1/(N p_i)$, so it counts $p_i w_i = 1/N$, exactly as in a uniform draw. Term (B) compares the loss of pixel $i$ with its companions drawn as in training against its loss with its companions drawn uniformly. Under the decoupled decoder, the companions are the context set $U$, which is drawn uniformly whatever $p$ is, so the two expectations are the same:
+\begin{equation}
+(\mathrm{A}) = \sum_{i=1}^{N} \left(p_i\, \frac{1}{N p_i} - \frac{1}{N}\right) \mathrm{E}_{U}\left[\mathcal{L}_i(i, U)\right] = 0,
+\end{equation}
+
+\begin{equation}
+(\mathrm{B}) = \frac{1}{N} \sum_{i=1}^{N} \left(\mathrm{E}_{U \sim u}\left[\mathcal{L}_i(i, U)\right] - \mathrm{E}_{U \sim u}\left[\mathcal{L}_i(i, U)\right]\right) = 0.
+\end{equation}
+
+Both terms, however, are taken along the decoding path of the decoupled decoder, and this path is not that of the evaluation.
+
+This is where the decoupled decoder falls short of its aim. In the right-hand side of Equation (7.1) and in $L_{\mathrm{eval}}$ of Equation (5.11), every pixel counts equally and its companions are drawn uniformly, but the loss of a pixel is computed along two different paths. The evaluation decodes as in B1, so pixel $i$ is decoded within a set of $m$ pixels that all attend to each other (see Section~\ref{sec:normal-prediction-head}): in each layer, its companions also attend to pixel $i$, which is one of the $m$ tokens each of them reads, and the vectors that pixel $i$ reads in the next layer therefore carry a small part of its own information. In the decoupled decoder, in contrast, the context set never attends to a query, so the vectors that a query reads carry nothing of the query itself. With the same weights and the same kind of companions, the loss $\mathcal{L}_i(i, U)$ of Equation (7.1) and the loss $\mathcal{L}_i(i, S_{-k})$ of Equation (5.11) are therefore computed by slightly different functions, and the network is trained only on the first while it is evaluated on the second. B1 has no such mismatch, because it trains and evaluates along the same path, with uniform companions in both. Our fix thus does not close the gap between training and evaluation. It replaces the sample-set bias, a gap that depends on the sampler, with a mismatch of the decoding paths, a gap that is the same for every sampler, and both come from the same place, the way the decoded pixels attend to each other. We expected this new gap to be quite small. Each companion divides its attention among all $m$ drawn pixels, so it passes back only a small part of pixel $i$, and pixel $i$ in turn divides its attention among its companions, so what returns to it is a small share of its own information rather than the sum of many such parts. The expectation is weaker for a pixel that belongs to a large group of similar pixels that mostly attend to each other, and it holds only for a given set of weights. We noticed the mismatch before training, so the probe of Section~\ref{sec:pre-training-check-of-the-decoupled-decoder} checks whether the two paths give the same expected gradient, and we keep it as a limitation of the design when we compare Model D with B1 in the results.
+
+One consequence of Equation (7.1) holds exactly, whatever the size of the mismatch, and it makes the comparison of the two Model D runs a test of the sampler alone. The same right-hand side holds for Model D, whose queries are each drawn uniformly and carry no weight, so Model D and Model D + WESS-IW train towards the same objective. At any given set of network weights, the sampler can then change only the noise of the gradient of each step, not its expected value; for independent draws, this noise is the quantity derived in Section C.3 of Appendix~\ref{app:derivations}.
+
+\section{Decoupled Decoder Integration}
+\label{sec:decoupled-decoder-integration}
+
+This section fits the decoupled decoder into B1 with the real tensor shapes of one training sample, for $K$ images of $512 \times 512$ pixels. The steps carry the same names as in Section~\ref{sec:decoupled-context-and-query-sets} and follow Figure~\ref{fig:d-decoder} from left to right. Everything before the decoder, from the pre-processing to the GLC of shape $(K, 256, 128, 128)$, is that of B1, and so is every step of the evaluation; both are described in Chapter 3.
+
+\subsection{Tensor Shapes in the Decoupled Decoder}
+\label{sec:tensor-shapes-in-the-decoupled-decoder}
+
+\textbf{Two draws.} \textit{Input:} the mask of the object, with $N$ pixels inside it at $512 \times 512$. \textit{Output:} the indices of the query set, $(2048)$, and of the context set, $(2048)$.
+
+The query set has $m = 2048$ pixels, as many as B1 decodes, and the context set has $m_U = 2048$ pixels as well. Model D draws its queries without replacement, and Model D + WESS-IW draws them with replacement by the sampler of B2-IW, which also returns the weight $w_i$ of every drawn pixel. The context set is drawn uniformly without replacement, by a separate draw that does not look at the queries; only an object with fewer than 2048 pixels inside its mask is drawn with replacement, as in B1.
+
+\textbf{Light-axis aggregation.} \textit{Input:} $(2048, K, 259)$ for each set. \textit{Output:} $U^{(0)}$ and $Q^{(0)}$, each $(2048, 384)$.
+
+Each set goes through the sampling, interpolation and light-axis aggregation of B1 on its own (see Section~\ref{sec:non-local-interaction-with-pixel-sampling-transformer}): the raw observations and the interpolated GLC of its 2048 pixels form a tensor of shape $(2048, K, 259)$, and the two light-axis Transformers and PMA reduce it to one 384-dimensional vector per pixel. We write $Q^{(0)}$ for the 2048 query vectors stacked into one tensor, so that its row $j$ is the vector $q_j^{(0)}$ of Section~\ref{sec:decoupled-context-and-query-sets}. The two sets share the weights of this step, and the light-axis aggregation now runs on 4096 pixels per object instead of 2048.
+
+\textbf{Context self-attention.} \textit{Input:} $U^{(0)}$, viewed as one sequence $(1, 2048, 384)$. \textit{Output:} $U^{(1)}$, $(1, 2048, 384)$.
+
+The spatial-axis communication of B1 has $L = 2$ Transformer blocks, each with 8 heads of 48 channels. The context set goes through the first block exactly as the 2048 drawn pixels of B1 do, so every head forms an attention matrix of shape $(2048, 2048)$. The second block is not applied to the context set: the queries of layer 2 read $U^{(1)}$, and nothing reads $U^{(2)}$.
+
+\textbf{Query attention.} \textit{Input:} $Q^{(l-1)}$, $(1, 2048, 384)$, and $U^{(l-1)}$, $(1, 2048, 384)$, for $l = 1$ and 2. \textit{Output:} $Q^{(l)}$, $(1, 2048, 384)$.
+
+In layer $l$, the queries go through block $l$ with $Q^{(l-1)}$ as queries and with keys and values computed, by the same projection matrices, from $U^{(l-1)}$ and from each query itself. For every head, the queries give an attention logit of shape $(2048, 2048)$ against the context set and one logit per query against its own key, of shape $(2048, 1)$. The two are concatenated into $(2048, 2049)$ before the softmax, so the self term competes with the 2048 context pixels inside the same normalization, exactly as a pixel of B1 attends to itself among the others. The residual connection, the LayerNorms and the feed-forward layers of the block then act on each query as in B1.
+
+\textbf{Head and loss.} \textit{Input:} $Q^{(2)}$, $(2048, 384)$, and the weights, $(2048)$. \textit{Output:} the unit normals of the queries, $(2048, 3)$, and the loss $L_{\mathrm{D}}$, a scalar.
+
+The prediction head of B1 maps every query vector to a unit normal (see Section~\ref{sec:normal-prediction-head}), and the loss is the mean over the 2048 queries of their weighted losses, with all weights equal to 1 for Model D. The 2048 context pixels get no prediction and no loss.
+
+\subsection{Design Choices of the Decoupled Decoder}
+\label{sec:design-choices-of-the-decoupled-decoder}
+
+Five choices of the integration are not fixed by the idea of the decoupled decoder, and we made each of them for a reason.
+
+First, each query attends to itself as well as to the context set. In B1, a drawn pixel is one of the 2048 tokens it attends to, and in the evaluation every pixel is decoded within its own set of $m$ pixels. Without the self term, the attention of a query would read only other pixels, and its own vector would enter each layer only through the residual connection, which would change how the blocks of B1 use their input. With it, a query sees what a drawn pixel of B1 sees, its own vector and 2048 others, instead of 2047.
+
+Second, the context set has as many pixels as the query set, $m_U = m = 2048$, so that a query reads as many companions as a drawn pixel of B1. The queries are still 2048, so Model D and Model D + WESS-IW supervise as many pixels per object as B1 and B2-IW, and the context pixels, which get no loss, do not change this count.
+
+Third, the context set is drawn independently of the queries, and the two sets may share pixels. Excluding the queries from the context set would make the context depend on which queries were drawn, and the loss of one query would then depend on the other queries again, through the pixels removed from its context. Equation (7.1) needs the context set to be independent of the queries, so we accepted the overlap. The expected number of shared pixels is $2048 \times 2048 / N$, which is about 40 to 200 pixels, or 2\% to 10\% of the queries, for the 20 validation objects of the probe in Section~\ref{sec:pre-training-check-of-the-decoupled-decoder}, whose masks hold 21,325 to 110,448 pixels.
+
+Fourth, the context set skips the second block, since no query reads its output. Skipping it changes neither the queries, nor the loss, nor the gradients, and it saves one of the four attention passes that the two sets would otherwise need in a training step.
+
+Fifth, the context consists of pixels rather than carrier tokens. The first design of Model C let the drawn pixels read only a few dozen carriers pooled from the GLC. In the decoupled decoder, such carriers would replace the pixel-to-pixel attention of SDM-UniPS with attention to pooled regions, and they would need the carrier pooling and the position embedding of Model C, i.e. new parameters, both in training and in the evaluation. A uniform set of pixels keeps the attention of B1 between individual pixels and lets the decoder reuse the blocks of B1 as they are, so that the decoupled decoder changes how B1 is trained and nothing else.
+
+\subsection{Parameters and Evaluation Path of Model D}
+\label{sec:parameters-and-evaluation-path-of-model-d}
+
+The decoupled decoder adds no parameters: Model D and Model D + WESS-IW have 63,835,535 parameters, exactly those of B1. The two draws, the self term and the separate context set exist only in the training forward pass. Validation, test and DiLiGenT supply the pixels to be decoded and run the decoder of B1, in which every decoded pixel attends to the others of its set (see Section~\ref{sec:eval-protocol}). A checkpoint of Model D or Model D + WESS-IW is therefore evaluated exactly like a checkpoint of B1, and the evaluation contract of Chapter 3 holds for both.
+
+\section{Pre-training Check of the Decoupled Decoder}
+\label{sec:pre-training-check-of-the-decoupled-decoder}
+
+Before training, we checked what Section~\ref{sec:decoupled-context-and-query-sets} claims at a fixed set of network weights, with the gradient probe of Section~\ref{sec:gradient-variance-and-sample-set-bias} extended to the decoupled decoder. The probe asked three questions: (i) whether the decoupled decoder removes the shift of the expected gradient that a non-uniform draw causes under the decoder of B1, (ii) whether a uniform draw gets the same expected gradient under the decoupled decoder as under the decoder of B1, which is the mismatch between training and evaluation described in Section~\ref{sec:decoupled-context-and-query-sets}, measured at fixed weights, and (iii) whether WESS-IW gives a less noisy gradient than a uniform draw once the shift is gone. The probe used the weights of B1 at the end of its training and the same 20 validation objects as in Chapter 5, each with its fixed evaluation render, with $R = 16$ draws per sampler and dropout switched off. Every sampler ran under both decoders with the same weights. Under the decoupled decoder, every draw of the queries came with a fresh uniform context set of 2048 pixels, and every sampler had its own random seeds, since the bias $D$ of Equation (5.15) assumes that the two samplers it compares are drawn independently.
+
+We fixed four rules before the probe ran. The first three ask whether two samplers have the same expected gradient, and all three read the answer from the median of $D$ over the 20 objects: below 2, the distance between the two mean gradients is no larger than their noise, and we treat the two expected gradients as equal. The first compares a second uniform draw with the first, both under the decoupled decoder, and gates the others: if it fails, $D$ is not calibrated for this decoder and nothing else is read. The second compares the uniform draw under the decoupled decoder with the uniform draw under the decoder of B1. The third compares WESS-IW and WESS-IW on a shuffled energy map, each under the decoupled decoder, with the uniform draw under the same decoder. The fourth repeats the variance rule of Section~\ref{sec:gradient-variance-and-sample-set-bias} under the decoupled decoder: WESS-IW is called a variance-reducing sampler only if its noise is smaller than that of the uniform draw, the noise of the shuffled map is not, and the difference between the two exceeds two standard errors. We also stated in advance that, with 20 objects, a rule that passes is evidence rather than proof. Table~\ref{tab:gradient-noise-ratio-v-v-mathrm-u-agains} gives the results.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Gradient noise ratio $V / V_{\mathrm{u}}$ against the uniform draw of the same decoder (geometric mean over objects) and bias $D$ (median over objects) of four samplers on 20 validation objects with the weights of B1, under the decoupled decoder and, from the same run of the probe, under the decoder of B1.}
+\label{tab:gradient-noise-ratio-v-v-mathrm-u-agains}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Sampler} & \begin{tabular}[b]{@{}r@{}}\textbf{Noise ratio,}\\\textbf{decoupled}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{$D$,}\\\textbf{decoupled}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{$D$, decoder}\\\textbf{of B1}\end{tabular} \\
+\midrule
+Second uniform draw (null) & 1.004 & 0.85 & 0.72 \\
+Uniform, with replacement & 1.009 & 0.90 & 1.09 \\
+WESS-IW & 1.081 & 0.79 & 20.2 \\
+WESS-IW, shuffled map & 1.097 & 0.90 & 14.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The first rule passes: the second uniform draw gives a median $D$ of 0.85 under the decoupled decoder, close to the 1.07 expected without a shift (Section C.4). The second rule passes as well. The uniform draw under the decoupled decoder gives a median $D$ of 1.00 against the uniform draw under the decoder of B1, and no object reaches 2 (the largest value is 1.93), so at the weights of B1 the mismatch between the two decoding paths does not change the expected gradient of a uniform draw. The third rule passes clearly. The third column of Table~\ref{tab:gradient-noise-ratio-v-v-mathrm-u-agains} shows that, under the decoupled decoder, WESS-IW gives a median $D$ of 0.79 and the shuffled map 0.90, both at the level of the null, and that neither exceeds the largest value of the null, 2.58, in any of the 20 objects. In the same run, under the decoder of B1, the two samplers give 20.2 and 14.8 (last column), above the largest value of the null in all 20 objects, as in Chapter 5. The shift of the expected gradient, term (B) measured directly, is therefore gone under the decoupled decoder. The fourth rule, in contrast, is not met. WESS-IW still gives a noisier gradient than the uniform draw, by 8\% (first column), the shuffled map by 10\%, and the two differ by less than one standard error ($-0.015 \pm 0.038$ in log ratio, paired over the 20 objects). Under the decoder of B1, the same run gives noise ratios of 1.244 and 1.247, so the decoupled decoder makes the extra noise of WESS-IW smaller, but it does not turn it into a reduction.
+
+The coupled arms of this run do not reproduce the values of Table~\ref{tab:gradient-noise-ratio-v-v-mathrm-u-geomet} exactly, although the objects, the weights and the seeds of the draws are the same. In this run, 12 of the 20 objects were rendered from a different camera, for a reason we could not trace, so the two runs measure partly different renders. They lead to the same conclusions on the decoder of B1, a bias of about 15 to 20 for both WESS samplers against a null of about 1, and no reduction of the noise, which is why we compare the two decoders within this run only.
+
+Taken together, at the weights of B1 the decoupled decoder behaves as Equation (7.1) says it should: neither WESS-IW nor its shuffled version shifts the expected gradient, and a uniform draw has the same expected gradient under both decoders. WESS-IW, however, does not reduce the noise of the gradient. By Equation (7.1) and Section C.3, the probe therefore gives no reason to expect WESS-IW to beat a uniform draw under the decoupled decoder, since the two have the same expected gradient and WESS-IW a slightly noisier one; if Model D + WESS-IW turns out more accurate than Model D, the reason lies outside what this probe measures. The probe has two limits. The weights are those of B1, which was trained with its own decoder, so the probe shows what the decoupled decoder does at one trained set of weights, not along the training of Model D. In addition, 20 objects give the medians limited power.
+
+\section{Training and Comparison Setup of Model D}
+\label{sec:training-and-comparison-setup-of-model-d}
+
+Apart from the decoder and the sampler, Model D and Model D + WESS-IW reuse every setting of B1 given in Section~\ref{sec:hardware-settings}. They ran on the RTX 5090 that also trained B1 and drew their training objects from the pool and split that B1 used (fingerprint \path{dca709407e0adb11}), with seed 42 and the 151-epoch schedule whose decay begins at step 56,592; in the logs, each of their 6493 recorded optimizer steps carries the learning rate of the same step of B1. Neither run was warm-started from earlier weights or restarted midway, and over the two runs a single optimizer step was skipped, by Model D in epoch 125.
+
+For its uniform queries, Model D calls the B2 sampler set to $\lambda = 1$, without importance weights, the setting of the noise reference B2 ($\tau = 1$, $\lambda = 1$) in Section~\ref{sec:training-and-comparison-setup-of-b1}, so its queries are uniform and drawn without replacement. Model D + WESS-IW takes over the sampler of B2-IW unchanged: $\tau = 1$, $\lambda = 0.25$, a rim of $q = 2$ cells, a draw with replacement and the weights of Equation (5.13). Between the configuration files of the two runs, only $\lambda$ and the weights change. Equation (7.1) is the reason for taking the weighted sampler of B2-IW rather than the unweighted one of Model C + WESS: the weights are what removes term (A), and without them the decoupled decoder would still train towards the shifted target of Equation (5.10), even with term (B) gone.
+
+B1, not Model C, is the base of both runs. On this base, Model D changes only the decoder of B1 and Model D + WESS-IW only the decoder of B2-IW, and Table~\ref{tab:decoder-and-sampler-of-the-five-runs-com} arranges the four runs as a $2 \times 2$ design of decoder and sampler in which neighbouring runs differ in a single factor, together with the control run described next. Model C was also the costlier base, and on DiLiGenT it lost to B1 at $K = 8$ and 16 (Section~\ref{sec:results-of-model-c-on-diligent}).
+
+The fifth run, Model D + shuffled WESS-IW, answers the second question, and as decided in advance, it was trained only once Model D + WESS-IW had turned out more accurate than Model D. It is Model D + WESS-IW with one change: at every draw, the $64 \times 64$ energy map of each object is permuted at random before the softmax, so that the draw keeps the values of the energy map but loses their placement on the surface. A permuted map is no longer smooth and gives a more concentrated draw at the same temperature (Section~\ref{sec:shuffled-energy-control}), so a fixed $\tau$ would compare two draws of different concentration. For every object at every draw, the run therefore chooses the temperature of the permuted map by bisection, such that the ESS of its draw equals that of the real map of the same object at $\tau = 1$, computed with the run's own weights, and it takes its importance weights from the permuted distribution. The decision rule was fixed before training; the online matching replaced a fixed temperature after a first attempt did not hold the match. The match held throughout training: the epoch means of the ESS of Model D + shuffled WESS-IW and Model D + WESS-IW never differed by more than 0.0043, the matched temperature stayed between 1.34 and 1.43, the remaining gap within a draw stayed below 0.0002, and both runs drew 0.633 of their pixels in the interior. Like the other runs, it was trained from scratch with the settings of B1, without interruption and without a skipped optimizer step.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Decoder and sampler of the five runs compared in this chapter; the three runs with the decoupled decoder are new, and B1 and B2-IW come from Chapters 4 and 5.}
+\label{tab:decoder-and-sampler-of-the-five-runs-com}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.192\linewidth}l>{\raggedright\arraybackslash}p{0.295\linewidth}>{\raggedright\arraybackslash}p{0.304\linewidth}@{}}
+\toprule
+\textbf{Run} & \textbf{Decoder} & \textbf{Sampler} & \textbf{Role} \\
+\midrule
+B1 & B1 & uniform & baseline of Model D \\
+B2-IW & B1 & WESS-IW ($\tau = 1$, $\lambda = 0.25$) & WESS-IW under the decoder of B1 \\
+Model D & decoupled & uniform ($\lambda = 1$) & uniform reference under the decoupled decoder \\
+Model D + WESS-IW & decoupled & WESS-IW ($\tau = 1$, $\lambda = 0.25$) & WESS-IW under the decoupled decoder \\
+Model D + shuffled WESS-IW & decoupled & WESS-IW on a permuted energy map, ESS matched & same concentration, random placement \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both questions are answered within the decoupled decoder. The first compares Model D + WESS-IW with Model D, which differ only in the sampler and, by Equation (7.1), train towards the same objective. The second compares Model D + WESS-IW with Model D + shuffled WESS-IW, whose draws are equally concentrated but placed differently. For each comparison, we fixed a decision rule before any result of Model D + WESS-IW had been looked at, and Section~\ref{sec:gain-of-wess-iw-under-the-decoupled-decoder} states both rules in full and applies them. B1 and B2-IW serve as the reference under the decoder of B1. The evaluation follows Section~\ref{sec:eval-protocol}: on DiLiGenT, two runs are compared on the same 100 trials, by the mean of their paired differences and its standard error, and differences below $\delta = 0.08$° count as noise.
+
+Training losses do not carry across runs here either: every run averages its loss over its own drawn pixels, and the two runs with WESS-IW weight them in addition, so only the validation, test and DiLiGenT numbers are compared. The sampler statistics confirm that both runs drew as intended. Model D read an ESS of 1.000 in every epoch, and 0.633 of its drawn pixels lay in the interior, the share that a uniform draw gives. The sampler of Model D + WESS-IW followed that of B2-IW closely: from the first epoch to the last, its ESS rose from 0.403 to 0.504 (B2-IW: 0.403 to 0.501), and its energy tilt of the interior fell from 2.38 to 1.76 (B2-IW: 2.38 to 1.77). Epoch by epoch, the mean weight stayed between 0.9994 and 1.0009, and the largest weight within an object averaged about 2.9, under the bound of 4.
+
+\section{Results of Model D}
+\label{sec:results-of-model-d}
+
+This section reports how the runs of Table~\ref{tab:decoder-and-sampler-of-the-five-runs-com} perform on the synthetic test split and on DiLiGenT, first as a whole and then per object, and what the decoupled decoder costs to train. Model D and Model D + WESS-IW are compared here with B1, their common baseline, and B2 ($\tau = 1$, $\lambda = 1$), the second training of B1, gives the size of the noise of training. Whether WESS-IW helps under the decoupled decoder, and why, is decided in the next section, which compares the decoupled runs with each other.
+
+\subsection{Results of Model D on the Synthetic Test Split}
+\label{sec:results-of-model-d-on-the-synthetic-test-split}
+
+On the synthetic splits, the decoupled decoder makes SDM-UniPS slightly more accurate, and with WESS-IW it is as accurate as B1. Table~\ref{tab:validation-and-test-results-on-the-synth} gives the validation and test numbers of every run, with the validation loss of the weights selected by it. Model D is the most accurate of the five runs in every column. Its test MAE is 6.204°, 0.043° below that of B1, about ten times the gap between the two trainings of B1 (0.004°). On the validation split, its MAE is 0.080° lower than that of B1, more than the 0.051° that separates the two trainings of B1 there, and its loss is 1.5\% lower. Model D + WESS-IW is level with B1: its test MAE is 6.242° against 6.247°, and its validation loss 0.02739 against 0.02733. Against Model D, WESS-IW raises the test MAE by 0.038°, whereas under the decoder of B1 it raised it by 0.167° (B2-IW against B1). Model D + shuffled WESS-IW is the least accurate of the three decoupled runs on all four numbers. On synthetic data, the decoupled decoder thus helps slightly with a uniform draw and makes WESS-IW cheaper, but WESS-IW does not improve on Model D.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Validation and test results on the synthetic splits of the five runs of Table~\ref{tab:decoder-and-sampler-of-the-five-runs-com} and of the noise reference, with the best value of each column in bold.}
+\label{tab:validation-and-test-results-on-the-synth}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.330\linewidth}rrrr@{}}
+\toprule
+\textbf{Run} & \begin{tabular}[b]{@{}r@{}}\textbf{Validation}\\\textbf{loss}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Validation MAE}\\\textbf{(°)}\end{tabular} & \textbf{Test loss} & \begin{tabular}[b]{@{}r@{}}\textbf{Test MAE}\\\textbf{(°)}\end{tabular} \\
+\midrule
+B1 & 0.02733 & 6.409 & 0.02560 & 6.247 \\
+B2 ($\tau = 1$, $\lambda = 1$) & 0.02707 & 6.358 & 0.02562 & 6.251 \\
+B2-IW & 0.02764 & 6.460 & 0.02656 & 6.414 \\
+Model D & \textbf{0.02691} & \textbf{6.329} & \textbf{0.02553} & \textbf{6.204} \\
+Model D + WESS-IW & 0.02739 & 6.392 & 0.02554 & 6.242 \\
+Model D + shuffled WESS-IW & 0.02760 & 6.423 & 0.02618 & 6.286 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results of Model D on DiLiGenT}
+\label{sec:results-of-model-d-on-diligent}
+
+On DiLiGenT, the decoupled decoder makes SDM-UniPS less accurate, and only with WESS-IW does it reach the accuracy of B1 again (Table~\ref{tab:mean-mae-on-diligent-over-10-objects-10-}). Model D is less accurate than B1 at every $K$, by $0.334 \pm 0.075$° at $K = 4$, $0.333 \pm 0.046$° at $K = 8$ and $0.253 \pm 0.043$° at $K = 16$, more than three times $\delta$ in each case, and it is less accurate in 71 to 75 of the 100 trials. At the same values of $K$, the two trainings of B1 differ by $-0.125$°, $+0.048$° and $+0.076$° (Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag}), so the loss of Model D is three to seven times the noise of training at $K = 8$ and 16, and at $K = 4$ it is larger than that noise and of the opposite sign. Similar to Model C in Chapter 6, Model D is more accurate than B1 on the synthetic splits but less accurate on the real objects.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Mean MAE (°) on DiLiGenT over 10 objects $\times$ 10 trials of B1, Model D and Model D + WESS-IW, and the paired differences of the two Model D runs against B1 with their standard errors over the 100 trials, where a positive difference means less accurate than B1.}
+\label{tab:mean-mae-on-diligent-over-10-objects-10-}
+\begin{tabular}{@{}rrrrll@{}}
+\toprule
+\textbf{$K$} & \textbf{B1} & \begin{tabular}[b]{@{}r@{}}\textbf{Model}\\\textbf{D}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Model D}\\\textbf{+ WESS-IW}\end{tabular} & \textbf{Model D $-$ B1} & \begin{tabular}[b]{@{}l@{}}\textbf{Model D +}\\\textbf{WESS-IW $-$ B1}\end{tabular} \\
+\midrule
+4 & 12.43 & 12.77 & \textbf{12.18} & $+0.334 \pm 0.075$ & $-0.252 \pm 0.088$ \\
+8 & 10.39 & 10.72 & \textbf{10.30} & $+0.333 \pm 0.046$ & $-0.090 \pm 0.061$ \\
+16 & 9.54 & 9.79 & \textbf{9.52} & $+0.253 \pm 0.043$ & $-0.018 \pm 0.056$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This loss is not what the probe led us to expect. At the weights of B1, a uniform draw had the same expected gradient under both decoders (Section~\ref{sec:pre-training-check-of-the-decoupled-decoder}), and yet the trained Model D is less accurate than B1. Three explanations fit the data, and our runs cannot tell them apart. The first is the mismatch between training and evaluation described in Section~\ref{sec:decoupled-context-and-query-sets}. The probe measured it only at the weights of B1, and over its own training Model D may come to rely on queries whose context carries nothing of themselves, which the coupled evaluation does not give them. The second is the noise of training: Model D was trained once, and although its loss is several times the difference between the two trainings of B1, one training of each model cannot exclude noise. The third is that the context pixels receive no loss of their own, so half of the pixels that pass through the light-axis aggregation in a training step are supervised only through the queries that read them. We did not evaluate Model D along its own decoding path, so the first explanation remains a limitation of the design rather than a finding.
+
+Model D + WESS-IW, in contrast, is as accurate as B1. At $K = 16$, the two differ by $-0.018 \pm 0.056$°, well inside $\delta$, and Model D + WESS-IW is less accurate in 53 of the 100 trials. At $K = 8$, it is more accurate than B1 by $0.090 \pm 0.061$°, at the threshold, and at $K = 4$ by $0.252 \pm 0.088$°, twice the noise of training at that $K$. It is the first run with WESS in this thesis that is not less accurate than B1 on DiLiGenT at $K = 16$: every earlier one lost to B1 there, by amounts from 0.126° (B2 with $\lambda = 0$) to 0.771° (B2 with $\tau = 0.5$), including 0.536° for B2-IW and 0.160° for Model C + WESS (Table~\ref{tab:paired-mae-difference-of-every-b2-run-ag} and Table~\ref{tab:cost-of-wess-under-the-decoder-of-model-}). Since Model D itself is less accurate than B1, Model D + WESS-IW is more accurate than Model D at every $K$; the next section tests this difference with the rule fixed in advance.
+
+\subsection{Per-object Results of Model D on DiLiGenT}
+\label{sec:per-object-results-of-model-d-on-diligent}
+
+Per object, the decoupled decoder loses clearly to B1 on Goblet and Reading, and with WESS-IW it gains clearly only on Ball. Figure~\ref{fig:d-objects} breaks the differences at $K = 16$ down into the ten objects, for both Model D runs and for the noise reference. A loss of Model D on an object is credited to the decoupled decoder only where the reference does not move by a similar amount. On Pot2, Harvest and Cat, Model D is less accurate than B1 by 0.87°, 0.30° and 0.30°, but the reference moves in the same direction by 0.82°, 0.81° and 0.38°, so these losses are within the noise of training. On Goblet and Reading, in contrast, Model D is less accurate by $0.93 \pm 0.07$° and $0.34 \pm 0.06$° while the reference is level with B1 ($-0.07$° and $0.00$°), so these two losses belong to Model D. Goblet and Reading were also among the objects on which Model C lost most (Figure~\ref{fig:c-objects}), so the two decoders that change the context of the drawn pixels lose on some of the same objects; we did not examine why. Leaving out Ball, a check made after seeing Figure~\ref{fig:d-objects}, Model D is less accurate than B1 by $0.266 \pm 0.046$°, against 0.110° for the reference on the same nine objects, so its loss is spread over several objects.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_d_objects}
+\caption{Paired MAE difference against B1 on each DiLiGenT object at $K = 16$, for Model D, Model D + WESS-IW (hatched) and the noise reference B2 ($\tau = 1$, $\lambda = 1$), with error bars of $\pm$ one paired standard error over the 10 trials and the noise threshold of $\pm 0.08$° shaded (positive means less accurate than B1).}
+\label{fig:d-objects}
+\end{figure}
+
+Model D + WESS-IW follows Model D on most objects, but not on Ball, where it is more accurate than B1 by $1.14 \pm 0.18$°, against 0.23° for the reference and a loss of 0.14° for Model D. Under the decoder of B1, Ball was the object on which WESS cost most, 2.20° for B2, because on its shiny surface the energy follows the highlights (Section~\ref{sec:per-object-results-of-b2-on-diligent}). On Goblet and Pot2, Model D + WESS-IW is less accurate than B1 by 0.66° and 0.57°: on Goblet it keeps most of the loss of the decoupled decoder, and on Pot2 it moves with the reference. Without Ball, it is less accurate than B1 by $0.107 \pm 0.042$°, at the level of the reference on the same objects (0.110°), so the agreement of Model D + WESS-IW with B1 in the mean rests on its gain on Ball.
+
+\subsection{Training Cost of Model D}
+\label{sec:training-cost-of-model-d}
+
+In training cost, the decoupled decoder is not measurably more expensive than B1. It adds no parameters (Section~\ref{sec:parameters-and-evaluation-path-of-model-d}), although it does more work in a training step: the light-axis aggregation runs on 4096 pixels instead of 2048, and the spatial-axis communication makes three attention passes over sets of 2048 pixels instead of two (Section~\ref{sec:tensor-shapes-in-the-decoupled-decoder}). The training times do not show this extra work. Over the 151 epochs, Model D took 30.7 hours and Model D + WESS-IW 30.8 hours, against 33.7 hours for B1, i.e. about 9\% less, and the time per optimizer step measured 100 steps into training was 1.62 seconds for both, against 1.74 seconds for B1. More work cannot make a decoder faster, so, as between the two runs of Model C (Section~\ref{sec:training-cost-of-model-c}), the difference must come from the conditions on the machine during the runs, which we did not record. The same conditions vary by more than the extra work can account for: B2-IW, which uses the decoder of B1 and a sampler that adds at most about 2\% (see Section~\ref{sec:training-cost-of-b2}), took 42.9 hours, 27.5\% more than B1. The cost of the decoupled decoder in training time is therefore hidden in this variation between runs, and we did not profile it.
+
+\section{Gain of WESS-IW under the Decoupled Decoder}
+\label{sec:gain-of-wess-iw-under-the-decoupled-decoder}
+
+This section answers the two questions of the chapter by comparing the three decoupled runs with each other, with the two decision rules that we wrote down before any result of Model D + WESS-IW had been looked at. Both rules are decided on DiLiGenT at $K = 8$ and 16, with $K = 4$ reported only, on the paired differences over the 100 trials, and both use the noise threshold $\delta = 0.08$°.
+
+\textbf{Gain rule.} WESS-IW helps under the decoupled decoder if Model D + WESS-IW is more accurate than Model D by more than $\delta$ at both $K = 8$ and $K = 16$. It harms if Model D + WESS-IW is less accurate than Model D by more than $\delta$ at both values of $K$, and in every other case it is neutral. Model D + shuffled WESS-IW was to be trained only if WESS-IW helped.
+
+\textbf{Placement rule.} The gain of WESS-IW depends on where the energy map places the draw if Model D + WESS-IW is more accurate than Model D + shuffled WESS-IW by more than $\delta$ at both $K = 8$ and $K = 16$; otherwise the gain is not credited to the energy map. The difference between Model D + shuffled WESS-IW and Model D is reported but not decided on, since a weighted non-uniform draw can cost accuracy through the noise of its gradient even without the sample-set bias.
+
+Table~\ref{tab:paired-mae-differences-on-diligent-betwe} gives the three paired differences between the decoupled runs, and Figure~\ref{fig:d-rules} breaks the two decided ones down into the ten objects.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Paired MAE differences (°) on DiLiGenT between the three decoupled runs, with their standard errors over the 100 trials: Model D + WESS-IW against Model D (gain rule), Model D + WESS-IW against Model D + shuffled WESS-IW (placement rule), and Model D + shuffled WESS-IW against Model D (reported only), where a negative value means that the first run is more accurate.}
+\label{tab:paired-mae-differences-on-diligent-betwe}
+\begin{tabular}{@{}rlll@{}}
+\toprule
+\textbf{$K$} & \textbf{Gain rule} & \textbf{Placement rule} & \textbf{Shuffled map against uniform} \\
+\midrule
+4 & $-0.586 \pm 0.062$ & $-0.512 \pm 0.074$ & $-0.074 \pm 0.061$ \\
+8 & $-0.423 \pm 0.051$ & $-0.384 \pm 0.058$ & $-0.039 \pm 0.041$ \\
+16 & $-0.271 \pm 0.048$ & $-0.291 \pm 0.061$ & $+0.020 \pm 0.047$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gain rule is met: under the decoupled decoder, WESS-IW makes SDM-UniPS more accurate than a uniform draw. Model D + WESS-IW is more accurate than Model D by $0.423 \pm 0.051$° at $K = 8$ and $0.271 \pm 0.048$° at $K = 16$, five and three times $\delta$, and more accurate in 84 and 75 of the 100 trials; at $K = 4$, the gain is $0.586 \pm 0.062$°. No earlier run in this thesis that draws by the energy was clearly more accurate than its uniform counterpart at both $K = 8$ and 16; under Model C, WESS gained $0.096$° at $K = 16$ and nothing at $K = 8$ (Section~\ref{sec:cost-of-wess-under-the-decoder-of-model-c}). The gain is measured against Model D, however, which is itself less accurate than B1, so it brings Model D + WESS-IW back to the accuracy of B1 rather than beyond it, and it appears only on DiLiGenT, not on the synthetic splits (Section~\ref{sec:results-of-model-d}).
+
+The placement rule is met as well: the gain depends on where the energy map places the draw. With the same concentration but a random placement, the draw loses the whole gain: Model D + WESS-IW is more accurate than Model D + shuffled WESS-IW by $0.384 \pm 0.058$° at $K = 8$ and $0.291 \pm 0.061$° at $K = 16$, and more accurate in 74 and 65 of the 100 trials. Model D + shuffled WESS-IW, in turn, is as accurate as Model D at every $K$, within $\delta$, so under the decoupled decoder a concentrated draw placed at random neither helps nor harms on average.
+
+We had also written down a third rule, for the question with which Section~\ref{sec:motivation-separating-the-context-set-from-the-query-set} begins, whether the decoupled decoder removes the cost of WESS-IW. It compared the cost of WESS-IW under the two decoders in the form of Equation (6.5), B2-IW minus B1 under the decoder of B1 against Model D + WESS-IW minus Model D under the decoupled decoder. It would call the cost reduced if the cost under the decoupled decoder was lower by more than $\delta$ at $K = 16$, with the same sign at $K = 8$, and removed if, in addition, the cost under the decoupled decoder lay within $\pm \delta$ at $K = 16$. The cost falls from $+0.536 \pm 0.070$° under the decoder of B1 to $-0.271$° under the decoupled decoder at $K = 16$, a change of $-0.807 \pm 0.101$° ($-1.006 \pm 0.106$° at $K = 8$), so by this rule the decoupled decoder reduces the cost. The rule's stronger verdict, that the decoupled decoder removes the cost, asked for the cost under the decoupled decoder to lie within $\pm \delta$ of zero, because we did not expect it to turn into a gain. It did: WESS-IW gains 0.271° under the decoupled decoder, which is more than removing the cost, but lies outside that band, so we keep the verdict as written, reduces. We report this rule but do not use it, for two reasons. It adds little to the gain rule: with the cost under the decoder of B1 already known, any result in which Model D + WESS-IW was not less accurate than Model D by more than 0.456° would have met it. It also mixes two effects of the decoupled decoder, which makes WESS-IW more accurate than under the decoder of B1, by $0.553 \pm 0.100$° at $K = 16$, but makes a uniform draw less accurate, by $0.253$° (Table~\ref{tab:mean-mae-on-diligent-over-10-objects-10-}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_d_rules}
+\caption{Paired MAE difference on each DiLiGenT object at $K = 16$ of Model D + WESS-IW against Model D (gain rule) and against Model D + shuffled WESS-IW (placement rule), with error bars of $\pm$ one paired standard error over the 10 trials and the noise threshold of $\pm 0.08$° shaded (negative means that Model D + WESS-IW is more accurate).}
+\label{fig:d-rules}
+\end{figure}
+
+\subsection{Checks of the Gain and Placement Rules}
+\label{sec:checks-of-the-gain-and-placement-rules}
+
+The two checks below came after we had seen the results, and they do not belong to the rules. First, neither verdict rests on Ball alone. Ball carries the largest part of both differences in Figure~\ref{fig:d-rules}, $-1.28 \pm 0.15$° for the gain rule and $-1.65 \pm 0.16$° for the placement rule, but without Ball, Model D + WESS-IW is still more accurate than Model D by $0.159 \pm 0.035$° at $K = 16$ and $0.320 \pm 0.041$° at $K = 8$, and more accurate than Model D + shuffled WESS-IW by $0.140 \pm 0.042$° and $0.246 \pm 0.044$°, so both rules would also be met on the other nine objects. Dropping any one object leaves the gain at $K = 16$ between 0.159° and 0.352° and the advantage over the shuffled map between 0.140° and 0.359°. The gain over Model D is broad: it exceeds $\delta$ on eight of the ten objects, on Reading only just ($-0.08$°), and the only clear loss is on Cow ($+0.45 \pm 0.06$°). The advantage over the shuffled map is less even. It exceeds $\delta$ on six objects, with Harvest ($-0.91$°) second to Ball, but Model D + WESS-IW is less accurate than the shuffled run on Goblet ($+0.33$°) and Buddha ($+0.23$°).
+
+Second, the gain is not what the probe predicted. At the weights of B1, WESS-IW and the uniform draw had the same expected gradient under the decoupled decoder, and WESS-IW a slightly noisier one (Section~\ref{sec:pre-training-check-of-the-decoupled-decoder}), so the probe gave no reason to expect WESS-IW to be more accurate. The gain therefore comes from something the probe does not measure. The probe saw one set of weights, those of B1, whereas each decoupled run follows its own training, along which its weights, its energy map and its gradients all change. The placement rule narrows the explanation without supplying it: whatever the mechanism is, it needs the draw to follow the energy map, since the same concentration placed at random gains nothing.
+
+\subsection{Scope of the Gain and Placement Rules}
+\label{sec:scope-of-the-gain-and-placement-rules}
+
+Three limits narrow what the two rules show. First, every run was trained once, and $\delta$ comes from a single pair of trainings of B1. Both verdicts lie three to five times $\delta$ from zero at $K = 8$ and 16, so neither is near its threshold, but neither rests on more than one training per configuration. Second, the placement rule controls the concentration of the draw, not the shape of its clusters. The permuted map keeps the values of the energy map and the ESS of the draw, but its high cells are scattered over the object instead of following creases and edges, so the comparison shows that the real placement beats a random placement of equal concentration, not that it beats every draw with clusters of the same shape. That the scattered draw is as accurate as a uniform one argues against a cost of scattering in itself, but only on average: per object, Model D + shuffled WESS-IW moves by up to 0.65° against Model D in either direction. Third, the decoupled runs were evaluated along the decoding path of B1, on which none of them was trained. The mismatch of Section~\ref{sec:decoupled-context-and-query-sets} enters the objectives of the three runs equally, but the trained networks may be affected by it differently, and since we did not evaluate them along their own decoding path, we cannot tell how much of either difference comes from it.
+
+This chapter set out to remove both terms by which the training of WESS differs from its evaluation, the shifted target and the sample-set bias, so that a model trained with WESS is trained towards what it is evaluated on. With importance weights and a context set drawn uniformly apart from the queries, the decoupled decoder removes both terms exactly, but it computes the loss of a pixel along a path on which no other pixel attends back to it, unlike the evaluation, so it replaces the sample-set bias with a mismatch of decoding paths that is the same for every sampler. At the weights of B1, the probe found what the derivation predicts, no shift of the expected gradient for any sampler and the same expected gradient for a uniform draw under both decoders, and no reduction of the gradient noise by WESS-IW. The trained runs gave a mixed picture. With a uniform draw, the decoupled decoder made SDM-UniPS slightly more accurate on the synthetic test split, by 0.043° in MAE, but less accurate on DiLiGenT at every $K$, by $0.253 \pm 0.043$° at $K = 16$, with clear losses on Goblet and Reading; whether the mismatch, the noise of a single training or the unsupervised context pixels cause this, our runs cannot tell. With WESS-IW, the decoupled decoder gave the first run in this thesis in which drawing by the energy beats a uniform draw on DiLiGenT: Model D + WESS-IW is more accurate than Model D by $0.423$° at $K = 8$ and $0.271$° at $K = 16$, on eight of the ten objects, and it is more accurate than the shuffled control by $0.384$° and $0.291$°, while the shuffled control is no more accurate than Model D. Both rules fixed in advance are therefore met, and the gain follows the placement of the energy map, not only the concentration of the draw. Its size, however, roughly equals what the decoupled decoder costs a uniform draw, so Model D + WESS-IW is only as accurate as B1 ($-0.018 \pm 0.056$° at $K = 16$), and it does not improve on Model D on the synthetic splits. Several limits apply. Every run was trained once. The shuffled control matches the concentration of the draw but not the shape of its clusters. The decoupled runs were evaluated along the decoding path of B1, not their own, and the probe did not predict the gain, so its mechanism remains open. In training time, the decoupled decoder costs no parameters and nothing we could measure. With this chapter, all our changes to SDM-UniPS have been tested one at a time; the next chapter places them side by side and discusses why the changes that help on synthetic data do not carry over to DiLiGenT, and why none of the later variants is clearly more accurate than B1.
 
 \end{document}
