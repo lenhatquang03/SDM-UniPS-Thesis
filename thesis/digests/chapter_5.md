@@ -121,7 +121,7 @@ orange); B2-IW is orange hatched.
   $\tau = 0.5$ +0.771; main vs Model A +0.176 ± 0.056. Ball: main +2.20 vs reference −0.23
   (ESS 0.019 on Ball: highlights); without Ball main +0.220 ± 0.055, reference +0.110, $\lambda = 0$
   −0.034. Harvest, Pot2 losses = noise (reference moves the same).
-- Cost: main 34.2 h vs B1 33.7 h; all B2 runs 33.5–34.2 h; WESS costs at most about 2%.
+- Cost: main 34.2 h vs B1 33.7 h; all B2 runs 33.5–34.2 h; approximate hours only (author, 2026-12-07).
 - Curvature deciles (pre-registered): most curved decile −0.032 ± 0.024 vs reference −0.167 →
   not supported; flat 80% +0.46 to +0.67; per-decile noise up to 0.25°.
 - B2-IW (pre-registered rule: within 0.08° of B1 → target): +0.536 ± 0.070 vs B1 at $K = 16$;

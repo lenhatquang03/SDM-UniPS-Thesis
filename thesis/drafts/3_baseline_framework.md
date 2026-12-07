@@ -155,9 +155,9 @@ Finally, as a training-only augmentation, each of the $K$ images was given a 50/
 
 ### Object Pool and Splits
 
-To ensure fair comparisons, all models were trained and evaluated on a common pool of objects. The pool consists of 1198 hdlong-complexv1, 886 MerlMix, and 2228 PolarPS objects, making up a total of 4312 objects. It was split into the training, validation, and test sets at the object level with a size ratio of 8:1:1, respectively. The partition was made to respect the pool's object ratio across the three data sources.
+To ensure fair comparisons, all models were trained and evaluated on a common pool of objects. The pool consists of 1198 hdlong-complexv1, 886 MerlMix, and 2228 PolarPS objects, making up a total of 4312 objects. It was split into the training, validation, and test sets at the object level with a size ratio of 8:1:1, respectively. The partition was made to respect the pool's object ratio across the three data sources. Note that no object is in more than one set, but the same shape can be, with another material or in another placement: going by the file names, every shape in 430 of the 431 test objects also occurs in the training set (see [[Synthetic against Real Objects]]).
 
-DiLiGenT was never used for training or for checkpoint selection, which relied on the validation loss. Instead, it only provided the final comparison.
+DiLiGenT was never used for training or for checkpoint selection, which relied on the validation loss. Instead, it served to compare the trained models with each other.
 
 ## SDM-UniPS
 
@@ -269,7 +269,7 @@ So far, every pixel has been decoded on its own. In the last step, the 2048 vect
 
 The prediction head is a two-layer MLP that maps each 384-dimensional vector to 192 channels, applies a ReLU, and outputs three values $(n_x, n_y, n_z)$: the $x$, $y$ and $z$ components of the surface normal in the camera frame. Since a normal is a unit direction vector, the three values are divided by their length, $\hat{n} = n / \lVert n \rVert$. The output of shape $(2048, 3)$ therefore holds one unit normal per sampled pixel. During training, the loss is computed on these 2048 pixels only. At test time, all pixels inside the mask are decoded in sets of $m$ regardless of the sampling strategy, and the predictions are put back at their positions to form the full normal map of shape $(3, 512, 512)$.
 
-For completeness, the paper trains the network on its own PS-Mix dataset (34,921 objects) with the MSE loss between the predicted and the ground-truth normals, AdamW with a learning rate of 0.0001, a weight decay of 0.05 and a batch size of 8, and a step schedule that multiplies the learning rate by 0.8 every ten epochs [Ikehata 2023]. Only the trained weights and the inference code were released, so the training pipeline described in [[Training Pipeline]] is our own.
+For completeness, the paper trains the network on its own PS-Mix dataset (34,921 scenes of four objects each) with the MSE loss between the predicted and the ground-truth normals, AdamW with a learning rate of 0.0001, a weight decay of 0.05 and a batch size of 8, and a step schedule that multiplies the learning rate by 0.8 every ten epochs [Ikehata 2023]. Only the trained weights and the inference code were released, so the training pipeline described in [[Training Pipeline]] is our own. <!-- lint-ok: W02 -->
 
 ## Implementation Details
 
@@ -325,8 +325,7 @@ A dead branch does not necessarily break a run, but reviving one can. The B2 var
 
 ### Hardware and Shared Settings
 
-Every model in this thesis was trained on the same machine with a single NVIDIA RTX 5090 GPU (32 GB), using Python 3.11 and PyTorch 2.7 or later built for CUDA 12.8 or later, the first versions that support this GPU (the released code was tested with PyTorch 2.0 and CUDA 11.8).
- Because all runs used the same GPU, their training times are directly comparable. Model A took about 27.6 hours of compute for its 151 epochs, i.e. about 11 minutes per epoch including the validation pass.
+Every model in this thesis was trained on a single NVIDIA RTX 5090 GPU (32 GB), using Python 3.11 and PyTorch 2.7 or later built for CUDA 12.8 or later, the first versions that support this GPU (the released code was tested with PyTorch 2.0 and CUDA 11.8). We rented the GPU anew for each architecture that we tested, so the runs did not all use the same machine, and the training times given in this thesis are only approximate. Model A took about 27.6 hours for its 151 epochs, i.e. about 11 minutes per epoch including the validation pass.
 
 To make sure that the models differ only in what each chapter changes, that is, a model component or the sampling strategy of the decoded pixels, the following settings were pinned for every run: the object pool and its split (the same list of objects, identified by a fingerprint of the list, see [[Object Pool and Splits]]), the random seed (42), the schedule of [[Training Pipeline]] (151 epochs, decay from step 56,592), the effective batch size of 8, the number of sampled pixels $m = 2048$, $K = 10$ images per object, and the fixed validation and test data of [[Evaluation Protocol]]. The complete list of hyperparameters is given in [[Hyperparameters]].
 

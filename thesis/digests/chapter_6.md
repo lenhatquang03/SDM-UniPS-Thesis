@@ -103,9 +103,8 @@ reference in B1's colour, lighter (as in Figure 5.5).
   −0.214 ± 0.103 / −0.023 / +0.014. Per object at $K = 16$: losses of Model C on Goblet 0.80,
   Buddha 0.69, Reading 0.40, Harvest 1.39 (ref 0.81); Pot2 0.76 = noise (ref 0.82); gains Pot1 0.95,
   Ball 0.51; without Ball +0.341 ± 0.071 vs ref +0.110 (post hoc).
-- Cost: Model C 54.7 h vs B1 33.7 h (+62.7%, 21.8 vs 13.4 min/epoch); Model C + WESS 45.1 h
-  (+33.9%); step 100: 2.90 / 2.32 / 1.74 s; cost "between about 34% and 63%"; gap from machine
-  conditions, not recorded; not profiled.
+- Cost: about 54.7 h (Model C), 45.1 h (Model C + WESS), 33.7 h (B1); difference between the two runs
+  most likely the rented machines; approximate hours only (author, 2026-12-07); not profiled.
 - $2 \times 2$ (rule written in `context_handoff.md` before Model C + WESS finished; verdict: met):
   cost under B1 +0.315 / +0.367 / +0.418 (Table 5.6); cost under Model C +0.105 ± 0.076 /
   −0.021 ± 0.065 / −0.096 ± 0.043; Eq. (6.5) −0.210 ± 0.106 / −0.388 ± 0.091 / **−0.514 ± 0.082**;

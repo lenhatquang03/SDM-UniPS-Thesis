@@ -72,3 +72,4 @@ linted. Chapter 2 is written from it at the end.
 | Effective sample size | $1 / \sum p_i^2$ | Ch 5 [[Wavelet-Energy Saliency Sampling]] | Ch 5 defines it (Equation (5.4)) and its reading as a fraction | eq | Kish 1965 | open |
 | Rank correlation | Spearman's $\rho$; partial rank correlation | Ch 5 [[Where the Energy Is Taken]] | Ch 5 gives the partial correlation (Equation (5.7)) | para | — | open |
 | Paired comparison and standard error | paired differences over shared trials | Ch 3 Evaluation Protocol | Ch 3 explains it | — | — | covered in Ch 3 |
+| Training datasets of universal photometric stereo | PS-Wild (earlier network) and PS-Mix (SDM-UniPS): scenes, materials, lighting | Ch 3 [[SDM-UniPS]], Ch 8 [[Distance to the Published Results]] | Ch 8 compares PS-Mix with our data (Table 8.3) | para | Ikehata 2022/2023 | open |

@@ -353,7 +353,7 @@ Ball also explains the exception of the previous section. Without Ball, a check 
 \subsection{Training Cost of B2}
 \label{sec:training-cost-of-b2}
 
-WESS makes SDM-UniPS hardly more expensive: the sampler adds no parameters and costs little time. On the same RTX 5090, the main run took 34.2 hours, against 33.7 hours for B1, i.e. 13.6 minutes per epoch against 13.4, and the other B2 runs took between 33.5 and 34.1 hours. B2 ($\tau = 1$, $\lambda = 1$), which computes the energy map and the rim at every step like the other runs and only skips the softmax, took 33.5 hours, slightly less than B1, so the extra cost of WESS, at most about 2\% of the training time, is close to the variation between runs.
+WESS makes SDM-UniPS hardly more expensive: the sampler adds no parameters and costs little time. The main run took about 34.2 hours, against about 33.7 hours for B1, and the other B2 runs took between 33.5 and 34.1 hours.
 
 \section{Diagnosis of B2}
 \label{sec:diagnosis-of-b2}

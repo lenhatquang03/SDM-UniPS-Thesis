@@ -80,7 +80,7 @@ Use them in every later plot.
   Harvest −1.04, Pot1 +0.83, Pot2 −0.70, Reading −0.29. Both trainings agree on Ball, Buddha, Goblet,
   Reading (better) and Bear, Pot1 (worse); disagree on Cat, Harvest, Pot2. Without Ball (post hoc):
   B1 −0.123 ± 0.065, B2 ($\tau = 1$, $\lambda = 1$) −0.013.
-- Cost: training 33.7 h (B1) vs 27.6 h (A), +21.9%; 13.3 vs 10.9 min per epoch; B2 ($\tau = 1$, $\lambda = 1$) 33.5 h.
+- Cost: training about 33.7 h (B1) vs 27.6 h (A); B2 ($\tau = 1$, $\lambda = 1$) 33.5 h. Approximate hours only, no percentages (author, 2026-12-07).
 
 ## 7. Decisions made in the Chapter 4 reviews (apply them in every chapter)
 All are written as rules in `drafts/REVISION_RULES.md` (§3 items 8–10, §3a):

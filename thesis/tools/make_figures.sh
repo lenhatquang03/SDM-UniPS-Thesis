@@ -31,6 +31,7 @@ declare -A JOBS=(
   [wess]="ch5_wess.py $DATA/wess $HOME/runs"   # npz from ch5_wess_data.py / ch5_wess_sites_data.py; DiLiGenT results
   [carrier]="ch6_carrier.py $DATA/wess $HOME/runs"   # Bear npz from ch5_wess_data.py (Figure 6.2a); DiLiGenT results (Figure 6.4)
   [decoupled]="ch7_decoupled.py $HOME/runs"   # diagrams; DiLiGenT results (Figure 7.3)
+  [discussion]="ch8_discussion.py $HOME/runs"   # synthetic and DiLiGenT results of all runs (Figure 8.1)
 )
 
 PREVIEW="${THESIS_PREVIEW_DIR:-/mnt/c/Users/Quang/Desktop/thesis_documentation}/figures"

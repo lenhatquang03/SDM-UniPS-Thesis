@@ -4,7 +4,7 @@ This appendix collects the settings of every run in this thesis in one place. Ta
 
 ## Shared Training Settings
 
-Every run was trained with the settings of Table A.1, on the same RTX 5090 (see [[Hardware and Shared Settings]]). They follow the paper wherever our hardware allowed it, with the two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper.
+Every run was trained with the settings of Table A.1, on an RTX 5090 (see [[Hardware and Shared Settings]]). They follow the paper wherever our hardware allowed it, with the two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper.
 
 Table: Training settings shared by every run of the thesis, with the section that explains each of them.
 

@@ -23,6 +23,12 @@ by tools; every task that touches the drafts, the manuscript or the figures goes
   the digests of the chapters it builds on (every chapter after 3 builds on `digests/chapter_3.md`).
 - When a chapter is finished (author-reviewed and in format), write its digest in the same form.
 
+## Additional runs
+- The first version of the thesis assumes that no additional experiment or measurement is run
+  (author, 2026-12-07). `additional_runs.md` records every run we might add later, with its plan, cost
+  and the passages it would change. Write a missing experiment as a limitation or as future work,
+  never as a placeholder or a promise, and add new ideas for runs to that file.
+
 ## Background inventory
 - `background_inventory.md` lists every background concept the chapters rely on, for Chapter 2.
   When writing any chapter, add a row (or your chapter to an existing row) for each concept the

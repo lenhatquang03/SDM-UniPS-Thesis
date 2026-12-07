@@ -66,10 +66,11 @@ and 3.11 (blue background) and reuse the same names and shapes.
 ## 6. Numbers stated in Chapter 3 (reuse, do not recompute)
 - Pool 4312 objects = 1198 hdlong-complexv1 + 886 MerlMix + 2228 PolarPS; split 8:1:1 per source:
   train 3450 (1668 + 1782), validation 431, test 431 (208 + 223 each); seed 42; fingerprint dca709407e0adb11.
+  No object is in two sets, but every shape in 430 of the 431 test objects also occurs in training, by file name (added 2026-12-07; discussed in Section 8.3).
 - K = 10 images per training object; R = 512, G = 256, P = 2; m = 2048 decoded pixels.
 - Training: AdamW 1e-4, wd 0.05, effective batch 8 (2 × 4), clip 1.0, bf16, 432 steps/epoch;
   WSD: 5 warmup epochs, decay from step 56,592 over 8640 steps to 65,232 = 151 epochs, cosine to 1%.
-- Model A: 62.8M parameters (62,759,855, training log; 63.8M is B1), ~35M in the coarse branch; GroupNorm adds 6144; 27.6 h on one RTX 5090
+- Model A: 62.8M parameters (62,759,855, training log; 63.8M is B1), ~35M in the coarse branch; GroupNorm adds 6144; about 27.6 h on a rented RTX 5090 (GPU rented anew per architecture, not the same machine; training times are approximate everywhere, author 2026-12-07)
   (~11 min/epoch); 0 skipped steps; all 13 parts non-zero gradient at all 6493 logged steps.
 - Evaluation: validation 1 fixed render, test 5 fixed renders, 2048 fixed uniform pixels each;
   DiLiGenT 10 objects × 10 trials at K ∈ {4, 8, 16}, seed 2024, normal-derived mask, no light-intensity

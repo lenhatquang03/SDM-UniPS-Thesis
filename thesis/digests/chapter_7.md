@@ -109,8 +109,8 @@ WESS-IW = same colour hatched (convention of B2-IW); noise reference in B1's gre
   −0.807 ± 0.101 ($K = 8$: −1.006 ± 0.106) → "reduces"; "removes" needed ±δ band (gain not
   foreseen); passes for any cost below +0.456; mixes Model D + WESS-IW − B2-IW −0.553 ± 0.100 and
   Model D − B1 +0.253.
-- Cost: Model D 30.7 h, + WESS-IW 30.8 h, B1 33.7 h, B2-IW 42.9 h (+27.5%); step 100: 1.62 vs
-  1.74 s; machine conditions, not profiled.
+- Cost: about 30.7 h (Model D), 30.8 h (+ WESS-IW), 33.7 h (B1); no longer than B1, extra work hidden
+  in the variation between rented machines; approximate hours only (author, 2026-12-07).
 
 ## 7. Decisions made in the Chapter 7 reviews (apply them in every chapter)
 - **Pre-registration timing (author confirmed, 2026-12-06):** no Model D + WESS-IW result was seen
