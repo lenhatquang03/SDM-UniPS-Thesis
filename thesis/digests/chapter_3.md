@@ -74,11 +74,12 @@ and 3.11 (blue background) and reuse the same names and shapes.
   (~11 min/epoch); 0 skipped steps; all 13 parts non-zero gradient at all 6493 logged steps.
 - Evaluation: validation 1 fixed render, test 5 fixed renders, 2048 fixed uniform pixels each;
   DiLiGenT 10 objects × 10 trials at K ∈ {4, 8, 16}, seed 2024, normal-derived mask, no light-intensity
-  division; paired difference + SE over 100 pairs; noise: B1 twin 0.076° (K = 16), ~0.005° test MAE → δ = 0.08°.
+  division; paired difference + SE over 100 pairs; noise: B1 twin 0.076° (K = 16), 0.004° test MAE (0.0045 unrounded; written 0.004° everywhere since 2026-12-07) → δ = 0.08°.
 - Retraining: Model A, B1 and the B2 variants were retrained after the fix; later variants trained once.
 
 ## 7. Decisions made in the Chapter 3 reviews (apply them in every chapter)
 - Do not announce pre-registration in general; just report a pre-registered rule and its verdict where it applies.
 - Each component walkthrough gives *Input:* / *Output:* shapes; visualizations only for complicated components.
 - The released code is cited as `[Ikehata 2023, code]` (GitHub); the paper as `[Ikehata 2023]`.
-- Appendix references print as "Appendix X" (`[[Hyperparameters]]`, `[[Probe Protocols and Training Infrastructure]]`).
+- Appendix references print as "Appendix X" (`[[Hyperparameters]]`). There is no Appendix D (removed
+  2026-12-08): the probes are described in Chapters 5 and 7, checkpoints and backup in Section 3.3.

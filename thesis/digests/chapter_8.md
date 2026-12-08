@@ -39,7 +39,7 @@ DiLiGenT differences are printed with two decimals in this chapter (three in Cha
   three $K$; about 3% of the error of Model A at $K = 16$). Without Ball, $K = 16$: Model D + WESS-IW
   −0.02 ± 0.06, B1 −0.12 ± 0.07.
 - **Against B1:** Model D + WESS-IW is the only run with a lower mean MAE at all three $K$, −0.25 / −0.09 /
-  −0.02, i.e. equal at $K = 16$; test MAE 6.242 against 6.247°.
+  −0.02, i.e. equal at $K = 16$; without Ball −0.06 ± 0.06 at $K = 4$ (post hoc; added 2026-12-08, so the gain at $K = 4$ comes mostly from Ball); test MAE 6.242 against 6.247°.
 - **Synthetic against real:** Model C, Model C + WESS, Model D and B2 ($\tau = 2$) beat B1 on the test split
   by 0.041–0.106° and lose to it on DiLiGenT by 0.10–0.33° ($K = 8$) and 0.16–0.27° ($K = 16$). Model D +
   WESS-IW against Model D: test MAE +0.038°, DiLiGenT −0.59 / −0.42 / −0.27°. The three runs worst on the
@@ -65,7 +65,8 @@ DiLiGenT differences are printed with two decimals in this chapter (three in Cha
   Model D + WESS-IW over Model D 0.27 ± 0.14°, better on 9 of 10 objects.
 
 ## 5. Positions taken (author agreed; keep them in Chapters 1 and 9)
-- **Recommendation:** Model D + WESS-IW when few images are available, B1 with 16 images.
+- **Recommendation:** Model D + WESS-IW when few images are available, B1 with 16 images. Always add that
+  the gain over B1 at $K = 4$ comes mostly from Ball (author, 2026-12-08).
 - **Model D + WESS-IW** is "a promising variant and not an established improvement over B1".
 - **Why B1 is hard to beat:** it brings a small gain without changing how the model is trained ("in our
   reading"; not proven). Later variants bring costs that cancel their gains.
@@ -85,13 +86,14 @@ DiLiGenT differences are printed with two decimals in this chapter (three in Cha
 - The limit "a single kind of real lighting" was removed from 8.6 by the author; do not put it back.
 
 ## 7. Open points for later chapters
+Sections 9.1 and 9.2 are written and approved (2026-12-08): see `digests/chapter_9.md`.
 - **Section 9.1** answers the research questions; 8's conclusion announces "the answers to our research
-  questions and suggestions for future work". RQ4 in `thesis_outline.md` is outdated (see
-  `digests/chapter_7.md`, section 8), and so is its line "why B1 stays the best single model at $K = 16$".
+  questions and suggestions for future work". Final wording of RQ1–RQ4: `thesis_outline.md`.
 - **Section 9.2** should take up: tuning $\tau$ and $\lambda$ for Model D + WESS-IW (named in 8.1; only
   $\tau = 1$, $\lambda = 0.25$ was trained), test objects with shapes that do not occur in training and
   confirmation on real objects (8.3), repeated trainings, Model C's blocks separately, the decoupled
-  decoder with carrier tokens, and exact-score presampling. Plans and costs: `thesis/additional_runs.md`.
+  decoder with carrier tokens, and exact-score presampling; also (author, 2026-12-07) the decoupled
+  evaluation of the Model D runs and training data closer to PS-Mix. Plans and costs: `thesis/additional_runs.md`.
 - **Chapter 1 and the abstract** must not claim more than section 5 above; the thesis title is still to be
   revisited (`digests/chapter_7.md`, section 8).
 - Background inventory: Chapter 8 added the row on PS-Wild and PS-Mix.

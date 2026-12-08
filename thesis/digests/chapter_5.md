@@ -120,10 +120,14 @@ orange); B2-IW is orange hatched.
   $\tau = 2$ +0.268, main +0.418 ± 0.078 (9.96° vs 9.54°, worse in 69/100), $\lambda = 0$ +0.126,
   $\tau = 0.5$ +0.771; main vs Model A +0.176 ± 0.056. Ball: main +2.20 vs reference −0.23
   (ESS 0.019 on Ball: highlights); without Ball main +0.220 ± 0.055, reference +0.110, $\lambda = 0$
-  −0.034. Harvest, Pot2 losses = noise (reference moves the same).
+  −0.034 (below $\delta$, i.e. level with B1). "More concentrated loses more" holds on DiLiGenT only at $\lambda = 0.25$: $\lambda = 0$ is the
+  exception, and is unexplained (it beats the main run by 0.29°, without Ball by 0.25°). WESS runs lose to B1 at $K = 8$ and 16, not at
+  every $K$ ($\tau = 2$ is level at $K = 4$). Harvest, Pot2 losses = noise (reference moves the same).
 - Cost: main 34.2 h vs B1 33.7 h; all B2 runs 33.5–34.2 h; approximate hours only (author, 2026-12-07).
 - Curvature deciles (pre-registered): most curved decile −0.032 ± 0.024 vs reference −0.167 →
-  not supported; flat 80% +0.46 to +0.67; per-decile noise up to 0.25°.
+  not supported; flat 80% +0.46 to +0.67; ninth decile +0.17; per-decile noise up to 0.25°. The
+  deciles group pixels by curvature, not by error, so they do not test the loss/MAE inference of the
+  synthetic results (fewer large errors, more moderate ones); never write that they confirm it.
 - B2-IW (pre-registered rule: within 0.08° of B1 → target): +0.536 ± 0.070 vs B1 at $K = 16$;
   vs B2 +0.203 / +0.216 / +0.117 at $K$ = 4 / 8 / 16; test MAE 6.414; weights mean 0.9995–1.0007,
   per-object max 2.93 (bound 4); about 2% repeated pixels.
@@ -150,7 +154,8 @@ orange); B2-IW is orange hatched.
 - **Pre-registered rules** are reported with their verdict; a check added after a first run (the
   null of $D$) is said to be so; post hoc analyses (without Ball, interpolated null) are labelled.
 - **Mathematical inference first, experiment later** is welcome (author): e.g. the
-  loss/MAE inference in the synthetic results, verified by the curvature deciles in the Diagnosis.
+  loss/MAE inference in the synthetic results. Check that the experiment tests the inference itself:
+  the curvature deciles of the Diagnosis do not (corrected 2026-12-08).
 - **State the premise explicitly** before testing it, and separate what a result shows from what
   motivated a design (the rim: 40% of the draw on the outline motivated it; the premise does not
   rest on the outline).

@@ -95,7 +95,7 @@ reference in B1's colour, lighter (as in Figure 5.5).
   B1 at 6493 steps, from scratch, no interruption, 0 skipped steps; gradient norms of the new blocks
   above zero at every logged step; Model C + WESS ESS 0.403 → 0.514 vs B2 0.403 → 0.511 (max gap
   0.005 ESS, 0.012 interior tilt).
-- Synthetic: test MAE B1 6.247, Model C 6.178 (−0.069, about 15× the B1 twin gap 0.004),
+- Synthetic: test MAE B1 6.247, Model C 6.178 (−0.069, more than 10× the B1 twin gap 0.004),
   Model C + WESS 6.140 (best); val loss 0.02733 / 0.02651 / 0.02579; test loss 0.02560 / 0.02484 /
   0.02395; val MAE Model C 6.286 (best, −0.123 vs B1).
 - DiLiGenT, Model C − B1: −0.272 ± 0.101 / +0.119 ± 0.076 / +0.256 ± 0.069 at $K = 4 / 8 / 16$

@@ -101,7 +101,7 @@ WESS-IW = same colour hatched (convention of B2-IW); noise reference in B1's gre
   Harvest, Cat = noise; without Ball +0.266 ± 0.046 (ref 0.110). + WESS-IW: Ball −1.14 ± 0.18;
   without Ball +0.107 ± 0.042.
 - Gain rule (met): −0.586 ± 0.062 / −0.423 ± 0.051 / −0.271 ± 0.048 (better 84 and 75/100 at
-  $K = 8, 16$); without Ball −0.320 / −0.159; beyond δ on 8/10 objects, Cow +0.45; leave-one-out
+  $K = 8, 16$); without Ball −0.320 / −0.159; better on 9/10 objects, beyond δ on 8/10 (always say which), Cow +0.45; leave-one-out
   −0.159 to −0.352. Placement rule (met): −0.512 ± 0.074 / −0.384 ± 0.058 / −0.291 ± 0.061;
   without Ball −0.246 / −0.140; Goblet +0.33, Buddha +0.23 against; leave-one-out −0.140 to −0.359.
   Shuffled − Model D −0.074 / −0.039 / +0.020 (per object up to ±0.65).
@@ -131,10 +131,10 @@ WESS-IW = same colour hatched (convention of B2-IW); noise reference in B1's gre
 - Y (exact-score presampling) is not in Chapter 7; it appears only in Section 9.2.
 
 ## 8. Open points for later chapters
-- RQ4 in `thesis_outline.md` still reads "remove the WESS-IW penalty … and does non-uniform
-  sampling help once it is removed?"; Chapter 7's questions are now (1) does WESS-IW beat a uniform
-  draw once the sample-set bias is gone, (2) does the gain come from where the energy map places the
-  draw. Align RQ4 in Chapter 1 and Section 9.1.
+- RQ1–RQ4: final wording agreed by the author on 2026-12-07, in `thesis_outline.md` and used by
+  Section 9.1; Chapter 1 reuses it. RQ4 = the two questions of Chapter 7.
+- "First run that beats a uniform draw" needs "clearly": Model C + WESS already beat Model C by 0.096°
+  at $K = 16$ only (Table 6.4).
 - The thesis title (outline: "…Latent Carrier Tokens") is to be revisited with Chapter 1: WESS helps
   only under the decoupled decoder, and Model C did not beat B1 on DiLiGenT.
 - Background inventory: Chapter 7 added to the cross-attention / Perceiver IO row.

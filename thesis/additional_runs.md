@@ -29,6 +29,7 @@ then run it, then change the passages in its last column, and move its row to "D
 | 9 | Training and test split by shape | whether a split without shared shapes predicts DiLiGenT better | retraining of every compared model | 8.3, 9.2 |
 | 10 | Released weights again, at $K = 4, 8, 16$ with our 2048-pixel sets | exact reference for the distance to the paper | evaluation only, on a pre-GroupNorm commit | 8.5 |
 | 11 | Shape-matched shuffled control for WESS-IW | whether the gain needs the surface, not only clusters of the same shape | one training, about 31 h | Ch 7 scope |
+| 12 | Training data closer to PS-Mix (more shapes, single-light images next to mixed ones) | whether the data explain the distance to the published SDM-UniPS, and whether WTConv and WESS-IW still help a stronger model | new or re-mixed data, then at least Model A, B1 and Model D + WESS-IW again | 8.3, 8.5, 9.2 |
 
 Costs in hours are taken from the trainings we already have and are approximate (rented machines).
 
@@ -66,9 +67,13 @@ correlation of per-object MAE between any two runs at least 0.79 / 0.89 / 0.90 a
 ## 3. Tuning $\tau$ and $\lambda$ for Model D + WESS-IW
 Only $\tau = 1$, $\lambda = 0.25$ was trained under the decoupled decoder. Under the decoder of B1 the
 setting mattered: loss against B1 at $K = 16$ was 0.42° (main B2), 0.27° ($\tau = 2$), 0.13°
-($\lambda = 0$) and 0.77° ($\tau = 0.5$). First candidates: $\tau = 2$, $\lambda = 0.25$ and $\tau = 1$,
-$\lambda = 0$. Decide in advance how the setting is chosen: choosing it on DiLiGenT makes DiLiGenT a
+($\lambda = 0$) and 0.77° ($\tau = 0.5$). First candidates: $\tau = 2$, $\lambda = 0.25$ and $\tau = 1$
+with a smaller, non-zero $\lambda$. Decide in advance how the setting is chosen: choosing it on DiLiGenT makes DiLiGenT a
 development set, and the synthetic validation split does not predict DiLiGenT for small gains (8.1).
+Correction (2026-12-07): $\lambda = 0$ is not a candidate for WESS-IW, because the importance weights are
+bounded only by $1/\lambda$; use a smaller but non-zero value, e.g. $\lambda = 0.1$ (weights up to 10). The
+losses above were measured under the decoder of B1 without weights, where WESS is a cost: they show
+that the setting matters, not which direction helps under the decoupled decoder.
 Not an argument for this item: in Figure 8.1, B2 ($\tau = 2$) lies next to Model D, not next to Model D
 + WESS-IW (0.27° to 0.29° apart at every $K$).
 
@@ -103,6 +108,12 @@ sets of 10,000 pixels, had no $K = 4$, and its code version was not recorded (an
 **Decided not to run** (author, 2026-11-23; reasons in `~/reports/modelZ_design/context_handoff_Z.md`,
 "Morphology-matched control: decided NOT to run"). Listed for completeness; do not propose it again
 without new evidence. The thesis claims only what the concentration-matched control supports.
+
+## 12. Training data closer to PS-Mix
+Added with Chapter 9 (author, 2026-12-07). Section 8.5 considers the training data the most important
+cause of the distance to the paper, without a test. Cheapest form: keep the pool of hdlong-complexv1
+and MerlMix but render a share of the images under one directional or point light instead of the
+Dirichlet mix (a change of the loader only), which tests the lighting; more shapes need new data.
 
 ## Smaller open points
 - Effect of the GroupNorm correction alone on the accuracy of Model A (3.3.3).

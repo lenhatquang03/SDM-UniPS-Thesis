@@ -4,7 +4,7 @@ This appendix collects the settings of every run in this thesis in one place. Ta
 
 ## Shared Training Settings
 
-Every run was trained with the settings of Table A.1, on an RTX 5090 (see [[Hardware and Shared Settings]]). They follow the paper wherever our hardware allowed it, with the two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper.
+Every run was trained with the settings of Table A.1, on an RTX 5090 (see [[Hardware and Shared Settings]]). The loss, the optimizer and the effective batch size are those of the paper, with two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper. Two more settings differ from the paper (Table 8.3): the training data, 3450 objects from hdlong-complexv1, MerlMix and PolarPS instead of the 34,921 scenes of PS-Mix, and the number of images per training sample, 10 instead of 3 to 6. <!-- lint-ok: W02 -->
 
 Table: Training settings shared by every run of the thesis, with the section that explains each of them.
 
@@ -14,7 +14,7 @@ Table: Training settings shared by every run of the thesis, with the section tha
 | Random seed | 42 | [[Hardware and Shared Settings]] |
 | Images per object | $K = 10$ | [[From Objects to Training Samples]] |
 | Resolutions | training $R = 512$, canonical $G = 256$, so $P = 2$ | [[Scale-invariant Spatial-light Feature Encoder]] |
-| Augmentation | horizontal and vertical flips, each with probability 0.5, independently; each image divided by a scalar drawn uniformly between its mean and maximum foreground intensity | [[From Objects to Training Samples]] |
+| Augmentation | horizontal and vertical flips of the whole sample, each with probability 0.5, independently; each image divided by a scalar drawn uniformly between its mean and maximum foreground intensity | [[From Objects to Training Samples]] |
 | Decoded pixels per object | $m = 2048$ | [[Training Pipeline]] |
 | Loss | mean of $\lVert \hat{n}_i - n_i \rVert^2$ over the decoded pixels | [[Training Pipeline]] |
 | Batch | 2 objects per micro-batch, gradients of 4 micro-batches accumulated, effective batch 8 | [[Training Pipeline]] |

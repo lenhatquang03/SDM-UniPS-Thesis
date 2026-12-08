@@ -56,7 +56,6 @@ CHAPTER_LABELS = {
     'Hyperparameters': 'app:hyperparameters-chap',
     'Per-Object DiLiGenT Results': 'app:per-object',
     'Derivations for the Sampling Objective': 'app:derivations',
-    'Probe Protocols and Training Infrastructure': 'app:infrastructure-chap',
 }
 SPECIAL_LABELS = {'From Objects to Training Samples': 'sec:objects-to-samples'}
 

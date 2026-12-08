@@ -8,14 +8,14 @@ This appendix collects the settings of every run in this thesis in one place. Ta
 \section{Shared Training Settings}
 \label{sec:shared-training-settings}
 
-Every run was trained with the settings of Table~\ref{tab:training-settings-shared-by-every-run-of}, on an RTX 5090 (see Section~\ref{sec:hardware-settings}). They follow the paper wherever our hardware allowed it, with the two departures explained in Section~\ref{sec:training-pipeline}: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper.
+Every run was trained with the settings of Table~\ref{tab:training-settings-shared-by-every-run-of}, on an RTX 5090 (see Section~\ref{sec:hardware-settings}). The loss, the optimizer and the effective batch size are those of the paper, with two departures explained in Section~\ref{sec:training-pipeline}: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper. Two more settings differ from the paper (Table~\ref{tab:training-of-sdm-unips-as-reported-in-the}): the training data, 3450 objects from hdlong-complexv1, MerlMix and PolarPS instead of the 34,921 scenes of PS-Mix, and the number of images per training sample, 10 instead of 3 to 6.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Training settings shared by every run of the thesis, with the section that explains each of them.}
 \label{tab:training-settings-shared-by-every-run-of}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.185\linewidth}>{\raggedright\arraybackslash}p{0.533\linewidth}>{\raggedright\arraybackslash}p{0.217\linewidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.182\linewidth}>{\raggedright\arraybackslash}p{0.542\linewidth}>{\raggedright\arraybackslash}p{0.209\linewidth}@{}}
 \toprule
 \textbf{Setting} & \textbf{Value} & \textbf{Explained in} \\
 \midrule
@@ -23,7 +23,7 @@ Training objects & 3450 (1668 from hdlong-complexv1 and MerlMix, 1782 from Polar
 Random seed & 42 & Section~\ref{sec:hardware-settings} \\
 Images per object & $K = 10$ & Section~\ref{sec:objects-to-samples} \\
 Resolutions & training $R = 512$, canonical $G = 256$, so $P = 2$ & Section~\ref{sec:scale-invariant-spatial-light-feature-encoder} \\
-Augmentation & horizontal and vertical flips, each with probability 0.5, independently; each image divided by a scalar drawn uniformly between its mean and maximum foreground intensity & Section~\ref{sec:objects-to-samples} \\
+Augmentation & horizontal and vertical flips of the whole sample, each with probability 0.5, independently; each image divided by a scalar drawn uniformly between its mean and maximum foreground intensity & Section~\ref{sec:objects-to-samples} \\
 Decoded pixels per object & $m = 2048$ & Section~\ref{sec:training-pipeline} \\
 Loss & mean of $\lVert \hat{n}_i - n_i \rVert^2$ over the decoded pixels & Section~\ref{sec:training-pipeline} \\
 Batch & 2 objects per micro-batch, gradients of 4 micro-batches accumulated, effective batch 8 & Section~\ref{sec:training-pipeline} \\

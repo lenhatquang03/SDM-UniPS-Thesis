@@ -1,6 +1,6 @@
 """Summarise the conversion of one chapter, so the result can be reviewed at a glance.
 
-Usage:  python conversion_report.py CHAPTER [--open]      CHAPTER: 1-9 or A-D
+Usage:  python conversion_report.py CHAPTER [--open]      CHAPTER: 1-9 or A-C
 
 Run by tools/build.sh after it has built the thesis and cut out chapter_<N>_preview.pdf. Writes,
 next to the previews (Desktop/thesis_documentation/ unless THESIS_PREVIEW_DIR is set):
