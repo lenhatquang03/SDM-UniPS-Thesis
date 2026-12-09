@@ -3,7 +3,7 @@
 #
 #   thesis/tools/build.sh          check, convert every draft that has text, build, check again
 #   thesis/tools/build.sh 3        same, then also cut out Chapter 3 as its own PDF
-#   thesis/tools/build.sh A        ... appendix A (A-C)
+#   thesis/tools/build.sh A        ... appendix A (A-D)
 #   thesis/tools/build.sh -f 3     build even if the drafts fail the lint (work-in-progress preview)
 #   thesis/tools/build.sh -o 3     ... and open the chapter preview and its page sheet on Windows
 #
@@ -40,6 +40,8 @@ PREVIEW="${THESIS_PREVIEW_DIR:-/mnt/c/Users/Quang/Desktop/thesis_documentation}"
 PY="${THESIS_PY:-python3}"
 
 declare -A MAP=(
+  [acknowledgement.md]=0_2_Acknowledgment.tex
+  [abstract.md]=0_3_Abstract.tex
   [1_introduction.md]=1_Introduction.tex
   [2_background_literature_review.md]=2_Background_Literature_Review.tex
   [3_baseline_framework.md]=3_Baseline_Framework.tex
@@ -52,6 +54,7 @@ declare -A MAP=(
   [appendix_a_hyperparameters.md]=Appendix_A_Hyperparameters.tex
   [appendix_b_per_object.md]=Appendix_B_PerObject.tex
   [appendix_c_derivations.md]=Appendix_C_Derivations.tex
+  [appendix_d_dead_branch.md]=Appendix_D_DeadBranch.tex
 )
 
 has_text() {  # any line that is not a heading, a NOTE, or blank
@@ -102,8 +105,9 @@ if [[ $# -ge 1 ]]; then
   first=""; last=""
   for ((p=1; p<=n; p++)); do
     # only the first non-empty line: the running head, or the title on a chapter's opening page
-    # (a whole-page search also matches the "CHAPTER N." entries of the table of contents)
-    head=$(pdftotext -f $p -l $p -layout build/main.pdf - | grep -m1 -v '^\s*$' | sed 's/^ *//' \
+    # (an appendix opens with "D. TITLE", without the word APPENDIX; sed adds it;
+    # a whole-page search also matches the "CHAPTER N." entries of the table of contents)
+    head=$(pdftotext -f $p -l $p -layout build/main.pdf - | grep -m1 -v '^\s*$' | sed -E 's/^ *//; s/^([A-D]\. [A-Z]{3})/APPENDIX \1/' \
            | grep -E '^(CHAPTER|APPENDIX) [0-9A-D]+\.' || true)
     if [[ -n "$head" ]]; then
       if [[ "$head" =~ $start_pat ]]; then [[ -z "$first" ]] && first=$p; last=$p

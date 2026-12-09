@@ -10,13 +10,13 @@ This chapter lays the common ground for every experiment in the thesis. Before a
 
 For our experiments, we made use of three synthetic datasets: hdlong-complexv1, MerlMix, and PolarPS for the training, validation, and testing phases. The `DiLiGenT' photometric stereo dataset~\cite{shi2016diligent,shi2019diligent,diligentsite} was used separately as a common benchmark for comparing different model variants.
 
-All four datasets share the same core contents: different objects under various lighting conditions, each with a ground-truth normal map. Beyond that, hdlong-complexv1 and MerlMix also provide several views per object and the lighting statistics, while DiLiGenT provides the calibrated light directions and intensities. Table~\ref{tab:overview-of-the-four-datasets-used-in-th} summarizes the four datasets.
+All four datasets share the same core contents: different objects under various lighting conditions, each with a ground-truth normal map. Beyond that, hdlong-complexv1 and MerlMix also provide several views per object and the lighting statistics, while DiLiGenT provides the calibrated light directions and intensities. Table~\ref{tab:3-overview-of-the-four-datasets-used-in-th} summarizes the four datasets.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Overview of the four datasets used in this thesis.}
-\label{tab:overview-of-the-four-datasets-used-in-th}
+\label{tab:3-overview-of-the-four-datasets-used-in-th}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.135\linewidth}lrr>{\raggedright\arraybackslash}p{0.199\linewidth}ll@{}}
 \toprule
 \textbf{Dataset} & \textbf{Type} & \textbf{Objects} & \begin{tabular}[b]{@{}r@{}}\textbf{Views per}\\\textbf{object}\end{tabular} & \textbf{Lights per view} & \begin{tabular}[b]{@{}l@{}}\textbf{Image}\\\textbf{format}\end{tabular} & \textbf{GT} \\
@@ -82,7 +82,7 @@ The datasets also differ in their hierarchical structure. MerlMix and hdlong-com
 
 where each object is named with its surface material, for example \path{3DPastry003_HQ-4K-JPG@beige-fabric} in MerlMix and \path{CaveCrystal01@1K-Leopard_skin-diffuse} in hdlong-complexv1.
 
-Figure~\ref{fig:data-hdlong} and Figure~\ref{fig:data-merlmix} show one object from each dataset, \path{mannequin-head-001@1K-Leopard_skin-diffuse} from hdlong-complexv1 and \path{KitchenPot@gold-metallic-paint3} from MerlMix, seen from three of their cameras. The leopard-skin texture and the gold paint are visible in every render, which confirms that the part of the name after \path{@} is the material: a texture image in hdlong-complexv1 and a measured reflectance (BRDF) from the MERL database in MerlMix. The cameras of one object differ only slightly in viewpoint.
+Figure~\ref{fig:data-hdlong} and Figure~\ref{fig:data-merlmix} show one object from each dataset, \path{mannequin-head-001@1K-Leopard_skin-diffuse} from hdlong-complexv1 and \path{KitchenPot@gold-metallic-paint3} from MerlMix, seen from three of their cameras. The leopard-skin texture and the gold paint are visible in every render, which confirms that the part of the name after \path{@} is the material: a texture image in hdlong-complexv1 and a measured reflectance (BRDF) from the MERL database~\cite{matusik2003merl} in MerlMix. The cameras of one object differ only slightly in viewpoint.
 
 \begin{figure}[htbp]
 \centering
@@ -98,13 +98,13 @@ Figure~\ref{fig:data-hdlong} and Figure~\ref{fig:data-merlmix} show one object f
 \label{fig:data-merlmix}
 \end{figure}
 
-All camera sub-directories hold EXR files of different roles, as listed in Table~\ref{tab:files-in-each-camera-sub-directory-of-hd}.
+All camera sub-directories hold EXR files of different roles, as listed in Table~\ref{tab:3-files-in-each-camera-sub-directory-of-hd}.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Files in each camera sub-directory of hdlong-complexv1 and MerlMix.}
-\label{tab:files-in-each-camera-sub-directory-of-hd}
+\label{tab:3-files-in-each-camera-sub-directory-of-hd}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.283\linewidth}>{\raggedright\arraybackslash}p{0.576\linewidth}r@{}}
 \toprule
 \textbf{Type} & \textbf{Files} & \textbf{Count} \\
@@ -191,13 +191,13 @@ DiLiGenT is the only real-world photometric stereo dataset used here~\cite{shi20
 }
 \end{thesistree}
 
-The thesis scope only requires us to focus on per-object contents (\path{pmsData/<object>PNG/}), which Table~\ref{tab:files-in-each-object-directory-of-dilige} lists.
+The thesis scope only requires us to focus on per-object contents (\path{pmsData/<object>PNG/}), which Table~\ref{tab:3-files-in-each-object-directory-of-dilige} lists.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Files in each object directory of DiLiGenT (\protect\path{pmsData/<object>PNG/}).}
-\label{tab:files-in-each-object-directory-of-dilige}
+\label{tab:3-files-in-each-object-directory-of-dilige}
 \begin{tabular}{@{}llr@{}}
 \toprule
 \textbf{File} & \textbf{Description} & \textbf{Count} \\
@@ -267,7 +267,7 @@ In the paper, the images are first resized or cropped to a square resolution $R$
 \subsection{Scale-invariant Spatial-light Feature Encoder}
 \label{sec:scale-invariant-spatial-light-feature-encoder}
 
-The goal of the encoder is to produce, for each image, a feature map that describes the object under that light while taking the other $K - 1$ lights into account. It does so in five steps, shown in Figure~\ref{fig:sdmunips-encoder}. First, an image undergoes two downsizing path: spatial-splitting and downsampling, which results in tensors of a coarser resolution. Second, the ConvNeXt-T backbone extracts four stage feature maps from each of them. Third, Transformer blocks let the $K$ images communicate within these stage feature maps. Fourth, a fusion head merges the four stage feature maps into one. Finally, the results of all tensors of an image are merged into its global lighting context. The building blocks themselves (the ConvNeXt block, the Transformer block, UPerNet and PMA) are introduced in Chapter~\ref{chap:background}; here we follow what they do to the shape of one sample. Whenever a layer changes the spatial size, the new size follows the usual formula for a convolution with kernel size $k$, stride $s$ and padding $p$,
+The goal of the encoder is to produce, for each image, a feature map that describes the object under that light while taking the other $K - 1$ lights into account. It does so in five steps, shown in Figure~\ref{fig:sdmunips-encoder}. First, an image undergoes two downsizing path: spatial-splitting and downsampling, which results in tensors of a coarser resolution. Second, the ConvNeXt-T backbone extracts four stage feature maps from each of them. Third, Transformer blocks let the $K$ images communicate within these stage feature maps. Fourth, a fusion head merges the four stage feature maps into one. Finally, the results of all tensors of an image are merged into its global lighting context. The building blocks themselves (the ConvNeXt block, the Transformer block, UPerNet and PMA) are introduced in Chapter~\ref{chap:background}; here we follow what they do to the shape of one sample. Whenever a layer changes the spatial size, the new size follows Equation (3.1), the usual formula for a convolution with kernel size $k$, stride $s$ and padding $p$,
 \begin{equation}
 H_{out} = \left\lfloor \frac{H_{in} + 2p - k}{s} \right\rfloor + 1,
 \end{equation}
@@ -291,15 +291,15 @@ The backbone always works at the same canonical resolution $G = 256$, no matter 
 \label{fig:sdmunips-split}
 \end{figure}
 
-\textbf{Backbone.} \textit{Input:} $5K$ canonical tensors of shape $(4, 256, 256)$, i.e. all the $256 \times 256$ tensors made from the input sample in the previous step: the $4K$ sub-tensors of the spatial-splitting path and the $K$ downsized images of the downsampling path. \textit{Output:} four stage feature maps $B^{(1)}, \dots, B^{(4)}$ per canonical tensor, whose shapes are listed in Table~\ref{tab:the-four-stage-feature-maps-of-the-convn}.
+\textbf{Backbone.} \textit{Input:} $5K$ canonical tensors of shape $(4, 256, 256)$, i.e. all the $256 \times 256$ tensors made from the input sample in the previous step: the $4K$ sub-tensors of the spatial-splitting path and the $K$ downsized images of the downsampling path. \textit{Output:} four stage feature maps $B^{(1)}, \dots, B^{(4)}$ per canonical tensor, whose shapes are listed in Table~\ref{tab:3-the-four-stage-feature-maps-of-the-convn}.
 
-The backbone is ConvNeXt-T~\cite{liu2022convnext}, which has a stem and four stages. The stem is a $4 \times 4$ convolution with stride 4 and no padding, so a $256 \times 256$ input becomes $\lfloor (256 - 4)/4 \rfloor + 1 = 64$ cells wide with 96 channels. Each stage is a stack of ConvNeXt blocks (3, 3, 9 and 3 blocks), which keep the shape, and between two stages a $2 \times 2$ convolution with stride 2 halves the spatial size and doubles the number of channels. The output of stage $s$ is called the stage-$s$ feature map $B^{(s)}$, and Table~\ref{tab:the-four-stage-feature-maps-of-the-convn} lists the four of them. Inside every block, a $7 \times 7$ depthwise convolution mixes information spatially before two $1 \times 1$ layers mix the channels; this depthwise convolution is the component that Chapter 4 replaces (marker 1).
+The backbone is ConvNeXt-T~\cite{liu2022convnext}, which has a stem and four stages. The stem is a $4 \times 4$ convolution with stride 4 and no padding, so a $256 \times 256$ input becomes $\lfloor (256 - 4)/4 \rfloor + 1 = 64$ cells wide with 96 channels. Each stage is a stack of ConvNeXt blocks (3, 3, 9 and 3 blocks), which keep the shape, and between two stages a $2 \times 2$ convolution with stride 2 halves the spatial size and doubles the number of channels. The output of stage $s$ is called the stage-$s$ feature map $B^{(s)}$, and Table~\ref{tab:3-the-four-stage-feature-maps-of-the-convn} lists the four of them. Inside every block, a $7 \times 7$ depthwise convolution mixes information spatially before two $1 \times 1$ layers mix the channels; this depthwise convolution is the component that Chapter 4 replaces (marker 1).
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{The four stage feature maps of the ConvNeXt-T backbone for one sample (sub-tensor path and downsized path).}
-\label{tab:the-four-stage-feature-maps-of-the-convn}
+\label{tab:3-the-four-stage-feature-maps-of-the-convn}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.153\linewidth}lll>{\raggedright\arraybackslash}p{0.199\linewidth}@{}}
 \toprule
 \begin{tabular}[b]{@{}l@{}}\textbf{Stage}\\\textbf{feature map}\end{tabular} & \begin{tabular}[b]{@{}l@{}}\textbf{Shape per}\\\textbf{input}\end{tabular} & \textbf{Sub-tensor path} & \textbf{Downsized path} & \begin{tabular}[b]{@{}l@{}}\textbf{Area of the 256}\\\textbf{$\times$ 256 input per}\\\textbf{cell}\end{tabular} \\
@@ -320,7 +320,7 @@ Up to this point, every image has been processed on its own. Photometric stereo,
 \begin{equation}
 \mathrm{Attn}(Z) = \mathrm{softmax}\!\left(\frac{(Z W_Q)(Z W_K)^\top}{\sqrt{C}}\right) Z W_V,
 \end{equation}
-where $W_Q$, $W_K$ and $W_V$ are learned $C \times C$ matrices. The output has the same shape $L \times C$ as the input, and so does the whole Transformer block, so every stage feature map can be reshaped back after the attention. Table~\ref{tab:light-axis-communication-on-the-sub-tens} lists the shapes for the sub-tensor path; for the downsized path, the number of sequences is four times smaller.
+where $W_Q$, $W_K$ and $W_V$ are learned $C \times C$ matrices. The output of Equation (3.2) has the same shape $L \times C$ as the input, and so does the whole Transformer block, so every stage feature map can be reshaped back after the attention. Table~\ref{tab:3-light-axis-communication-on-the-sub-tens} lists the shapes for the sub-tensor path; for the downsized path, the number of sequences is four times smaller.
 
 \begin{figure}[htbp]
 \centering
@@ -333,7 +333,7 @@ where $W_Q$, $W_K$ and $W_V$ are learned $C \times C$ matrices. The output has t
 \centering
 \small
 \caption{Light-axis communication on the sub-tensor path: the stage feature maps before and after reshaping into sequences of $K$ tokens.}
-\label{tab:light-axis-communication-on-the-sub-tens}
+\label{tab:3-light-axis-communication-on-the-sub-tens}
 \begin{tabular}{@{}lllr@{}}
 \toprule
 \begin{tabular}[b]{@{}l@{}}\textbf{Stage feature}\\\textbf{map}\end{tabular} & \textbf{Shape} & \begin{tabular}[b]{@{}l@{}}\textbf{As sequences of}\\\textbf{$K$ tokens}\end{tabular} & \begin{tabular}[b]{@{}r@{}}\textbf{Transformer}\\\textbf{blocks}\end{tabular} \\
@@ -391,7 +391,7 @@ Each pixel now has $K$ feature vectors, and each of them describes the pixel und
 \begin{equation}
 \mathrm{PMA}(Z) = \mathrm{softmax}\!\left(\frac{(S W_Q)(Z W_K)^\top}{\sqrt{C}}\right) Z W_V,
 \end{equation}
-i.e. the same attention as before, except that the single seed is the only query. The attention weights form a $1 \times K$ row, so the output is a $1 \times C$ weighted combination of the $K$ tokens, with $C = 384$, whatever the value of $K$. The output of the aggregation therefore has the shape $(2048, 384)$, one vector per pixel.
+i.e. the same attention as in Equation (3.2), except that the single seed is the only query. The attention weights form a $1 \times K$ row, so the output is a $1 \times C$ weighted combination of the $K$ tokens, with $C = 384$, whatever the value of $K$. The output of the aggregation therefore has the shape $(2048, 384)$, one vector per pixel.
 
 \begin{figure}[htbp]
 \centering
@@ -427,9 +427,11 @@ The training samples are built as described in Section~\ref{sec:objects-to-sampl
 \begin{equation}
 \mathcal{L} = \frac{1}{m} \sum_{i=1}^{m} \lVert \hat{n}_i - n_i \rVert^2,
 \end{equation}
-which is the loss of the paper. Since both vectors have unit length, $\lVert \hat{n}_i - n_i \rVert^2 = 2 - 2 \cos \theta_i$, where $\theta_i$ is the angular error of pixel $i$, so the loss is positively correlated with the angular errors. We used AdamW~\cite{loshchilov2019adamw} with a peak learning rate of $10^{-4}$ and a weight decay of 0.05, as in the paper. The paper's batch size of 8 does not fit in the memory of our GPU, so we processed micro-batches of 2 objects and accumulated the gradients of 4 of them before each optimizer step, which gives the same effective batch size of 8. Before every step, the gradient is clipped to a global norm of 1.0, and the forward and backward passes run in bfloat16 mixed precision. The training dataset consists of 3450 objects where hdlong-complexv1 and MerlMix contribute 1668 objects while the other 1782 objects come from PolarPS. One epoch over the training split takes $\lceil \frac{3450}{8} \rceil = 432$ optimizer steps.
+which is the loss of the paper. Since both vectors have unit length, $\lVert \hat{n}_i - n_i \rVert^2 = 2 - 2 \cos \theta_i$, where $\theta_i$ is the angular error of pixel $i$, so the loss in Equation (3.4) is positively correlated with the angular errors. We used AdamW~\cite{loshchilov2019adamw} with a peak learning rate of $10^{-4}$ and a weight decay of 0.05, as in the paper. The paper's batch size of 8 does not fit in the memory of our GPU, so we processed micro-batches of 2 objects and accumulated the gradients of 4 of them before each optimizer step, which gives the same effective batch size of 8. Before every step, the gradient is clipped to a global norm of 1.0, and the forward and backward passes run in bfloat16 mixed precision. The training dataset consists of 3450 objects where hdlong-complexv1 and MerlMix contribute 1668 objects while the other 1782 objects come from PolarPS. One epoch over the training split takes $\lceil \frac{3450}{8} \rceil = 432$ optimizer steps.
 
-\textbf{Learning-rate schedule.} Instead of the paper's step schedule, which multiplies the learning rate by 0.8 every ten epochs, we used the warmup-stable-decay (WSD) scheduler~\cite{hu2024minicpm}. The learning rate rises linearly during the first 5 epochs, stays at its peak for most of the run, and finally decays along a cosine curve to 1\% of the peak. We chose it for a practical reason, which came up while we were building the resume mechanism of the pipeline. Before a run starts, we have to guess its number of epochs without knowing when, or whether, the model will reach the accuracy we need. If the model is still improving when that number is reached, we want to stop the run and continue it with more epochs. A cosine or step schedule does not allow this, because its learning rate at every step depends on the total number of steps: changing the number of epochs midway changes the learning rate that every step already taken should have had, and a schedule whose length does not match the run costs final accuracy~\cite{hoffmann2022chinchilla}. A WSD schedule, in contrast, does not depend on the end of the run until its decay begins. As long as the run is still in the stable phase, which covers most of it, we can stop it, extend it and resume it without changing any learning rate already used, and only the start of the decay has to be decided. Model A was trained with the decay triggered automatically, once the validation loss had not improved by more than 0.5\% for ten consecutive epochs (after at least 40 epochs). This happened at step 56,592, and the decay then ran for 8640 steps until step 65,232, i.e. 151 epochs in total. Every other model was trained on exactly this schedule for fair comparison.
+\textbf{Learning-rate schedule.} Instead of the paper's step schedule, which multiplies the learning rate by 0.8 every ten epochs, we used the warmup-stable-decay (WSD) scheduler~\cite{hu2024minicpm}. The learning rate rises linearly during the first 5 epochs, stays at its peak for most of the run, and finally decays along a cosine curve to 1\% of the peak. We chose it for a practical reason, which came up while we were building the resume mechanism of the pipeline. Before a run starts, we have to guess its number of epochs without knowing when, or whether, the model will reach the accuracy we need. If the model is still improving when that number is reached, we want to stop the run and continue it with more epochs. A cosine or step schedule does not allow this, because its learning rate at every step depends on the total number of steps: changing the number of epochs midway changes the learning rate that every step already taken should have had, and a schedule whose length does not match the run costs final accuracy~\cite{hoffmann2022chinchilla}. A WSD schedule, in contrast, does not depend on the end of the run until its decay begins. As long as the run is still in the stable phase, which covers most of it, we can stop it, extend it and resume it without changing any learning rate already used, and only the start of the decay has to be decided.
+
+Model A was trained with the decay triggered automatically, once the validation loss had not improved by more than 0.5\% for ten consecutive epochs (after at least 40 epochs). This happened at step 56,592, and the decay then ran for 8640 steps until step 65,232, i.e. 151 epochs in total. Every other model was trained on exactly this schedule for fair comparison.
 
 \textbf{Model selection.} After every epoch, the model is evaluated on the validation split, and the weights with the lowest validation loss are kept as the result of the run. Two things in a validation pass could change from one pass or one model to the next: the $K$ images rendered for each object (camera, lights and light mix) and the pixels that are decoded and scored. Both are fixed, as described in Section~\ref{sec:eval-protocol}: every validation object is rendered identically in every pass, and its scored pixels are drawn once, uniformly and outside the network, so that the choice of the best weights depends neither on the random renders nor on the sampling strategy of the model. The test split is evaluated only once, after the last epoch, on the selected weights.
 
@@ -451,13 +453,13 @@ Apart from the correction in Section~\ref{sec:baseline-correction}, three parts 
 
 As shown in Section~\ref{sec:sdm-walkthrough}, the coarse branch of the encoder, i.e. stage 4 of the backbone, the light-axis Transformer blocks of $B^{(4)}$ and the PPM, reaches the output of the fusion head only through the bottleneck convolution and its ReLU (Figure~\ref{fig:sdmunips-fusion}). The released head follows each of its convolutions directly with a ReLU. The referenced UPerNet head, in contrast, places a normalization layer between every convolution and its activation~\cite{mmseg2020}. Without that normalization, nothing keeps the input of the bottleneck ReLU centred, and if the weights drift so that this input is negative everywhere, the ReLU outputs zero for every input. From then on, no gradient flows back into the coarse branch, about 35M of the 62.8M parameters of the network stop learning, and the rest of the network keeps training as if the branch did not exist.
 
-\textbf{What we observed.} This happened in our first round of trainings, which used the released head and covered Model A and the first two variants. B1 (Chapter 4) replaces the depthwise convolutions of the backbone with wavelet convolutions. B2 (Chapter 5) changes the sampling strategy: instead of drawing the decoded pixels uniformly, it favours pixels with a high wavelet energy, with a temperature $\tau$ that sets how strongly the draw concentrates on those pixels (smaller $\tau$, more concentrated) and a mixture weight $\lambda$ that keeps a share of the draw uniform; the B2 runs below differ only in $\tau$ and $\lambda$. The clearest sign is in the optimizer state: AdamW keeps a running average of the squared gradient of every parameter, which decays towards zero when a parameter stops receiving gradient. Table~\ref{tab:largest-mean-squared-gradient-average-of} lists this average for the parts of the coarse branch in several checkpoints of that round, relative to the median over all parameter tensors of the network. In two of the B2 runs the branch was dead, with values below $10^{-6}$ of the median, and the bottleneck ReLU was active at exactly 0\% of its positions. One more variant was dying, and even our first Model A had only a weak coarse branch. Whether the branch died did not follow the sampling strategy of the decoded pixels: it died both under the most concentrated draw ($\tau = 0.5$) and under one of the flattest ($\lambda = 0.5$), while B1, which draws its pixels uniformly like Model A, kept it alive. The problem therefore belongs to the baseline and not to any variant.
+\textbf{What we observed.} This happened in our first round of trainings, which used the released head and covered Model A and the first two variants. B1 (Chapter 4) replaces the depthwise convolutions of the backbone with wavelet convolutions. B2 (Chapter 5) changes the sampling strategy: instead of drawing the decoded pixels uniformly, it favours pixels with a high wavelet energy, with a temperature $\tau$ that sets how strongly the draw concentrates on those pixels (smaller $\tau$, more concentrated) and a mixture weight $\lambda$ that keeps a share of the draw uniform; the B2 runs below differ only in $\tau$ and $\lambda$. The clearest sign is in the optimizer state: AdamW keeps a running average of the squared gradient of every parameter, which decays towards zero when a parameter stops receiving gradient. Table~\ref{tab:3-largest-mean-squared-gradient-average-of} lists this average for the parts of the coarse branch in several checkpoints of that round, relative to the median over all parameter tensors of the network. In two of the B2 runs the branch was dead, with values below $10^{-6}$ of the median, and the bottleneck ReLU was active at exactly 0\% of its positions. One more variant was dying, and even our first Model A had only a weak coarse branch. Whether the branch died did not follow the sampling strategy of the decoded pixels: it died both under the most concentrated draw ($\tau = 0.5$) and under one of the flattest ($\lambda = 0.5$), while B1, which draws its pixels uniformly like Model A, kept it alive. The problem therefore belongs to the baseline and not to any variant.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Largest mean squared-gradient average of AdamW in each part of the coarse branch, relative to the median over all parameter tensors, in checkpoints trained with the released head.}
-\label{tab:largest-mean-squared-gradient-average-of}
+\label{tab:3-largest-mean-squared-gradient-average-of}
 \begin{tabular}{@{}llllll@{}}
 \toprule
 \begin{tabular}[b]{@{}l@{}}\textbf{Run (epoch}\\\textbf{of checkpoint)}\end{tabular} & \textbf{Stage 4} & \begin{tabular}[b]{@{}l@{}}\textbf{Light-axis blocks}\\\textbf{of $B^{(4)}$}\end{tabular} & \textbf{PPM} & \textbf{Bottleneck} & \begin{tabular}[b]{@{}l@{}}\textbf{Coarse}\\\textbf{branch}\end{tabular} \\
@@ -471,7 +473,7 @@ B2, $\tau = 0.5$ (58) & $1.2 \times 10^{-12}$ & $2.1 \times 10^{-11}$ & $8.7 \ti
 \end{tabular}
 \end{table}
 
-A dead branch does not necessarily break a run, but reviving one can. The B2 variant with $\tau = 0.5$ trained normally for 60 epochs, and then, within a few steps of epoch 61, its gradient norm jumped from about 2.5 to 300 and kept growing to $4 \times 10^{17}$, while the validation MAE froze at 44.2°. In the collapsed weights, the largest gradients of the whole network sat in the light-axis blocks of $B^{(4)}$, which had received exactly zero gradient before. A likely explanation, consistent with these measurements but not observed directly, is that the branch came back to life while its squared-gradient average was still almost zero, so AdamW, which divides each update by the square root of that average, took very large steps in the branch all at once. Since the gradient norms stayed finite, clipping scaled them down and the steps were applied; no guard of the pipeline at that time could stop it.
+A dead branch does not necessarily break a run, but reviving one can. The B2 variant with $\tau = 0.5$ trained normally for 60 epochs, and then, within a few steps of epoch 61, its gradient norm jumped from about 2.5 to 300 and kept growing to $4 \times 10^{17}$, while the validation MAE froze at 44.2°. In the collapsed weights, the largest gradients of the whole network sat in the light-axis blocks of $B^{(4)}$, which had received exactly zero gradient before. A likely explanation, consistent with these measurements but not observed directly, is that the branch came back to life while its squared-gradient average was still almost zero, so AdamW, which divides each update by the square root of that average, took very large steps in the branch all at once; Appendix~\ref{app:dead-branch} gives the calculation. Since the gradient norms stayed finite, clipping scaled them down and the steps were applied; no guard of the pipeline at that time could stop it.
 
 \textbf{The fix.} We inserted a GroupNorm layer~\cite{wu2018groupnorm} with 32 groups between every convolution and ReLU of the fusion head, i.e. \path{GroupNorm(32, 256)} before each of its 12 ReLUs, which restores the design of the original head. GroupNorm subtracts the mean of each group of channels on every forward pass, so however far the weights drift, the values entering a ReLU stay centred around zero. We chose it over the more common BatchNorm because BatchNorm computes its statistics over the mini-batch, which here holds only 2 objects and mixes the images of different objects and lights, whereas GroupNorm computes them within each image separately. The fix adds 6144 parameters. Together with it, we added the explosion guard of Section~\ref{sec:training-pipeline}, which would have stopped the collapse above at its first step, and a log of the gradient norm of each of the 13 parts of the network, which warns as soon as one of them receives exactly zero gradient. In the retrained Model A, all 13 parts received a non-zero gradient at every one of the 6493 logged steps.
 
@@ -487,18 +489,18 @@ To make sure that the models differ only in what each chapter changes, that is, 
 \section{Evaluation Protocol}
 \label{sec:eval-protocol}
 
-Every model is evaluated in the same way, on synthetic data from the held-out splits and on real data from DiLiGenT. Both use the mean angular error (MAE) between the predicted normal $\hat{n}_i$ and the ground-truth normal $n_i$, in degrees, averaged over the $N$ evaluated pixels:
+Every model is evaluated in the same way, on synthetic data from the held-out splits and on real data from DiLiGenT. Both use the mean angular error (MAE) between the predicted normal $\hat{n}_i$ and the ground-truth normal $n_i$, in degrees, averaged over the $N$ evaluated pixels as in Equation (3.5):
 \begin{equation}
 \mathrm{MAE} = \frac{1}{N} \sum_{i=1}^{N} \arccos\left(\hat{n}_i \cdot n_i\right) \cdot \frac{180}{\pi}.
 \end{equation}
 
-Table~\ref{tab:the-three-evaluation-sets-and-what-each-} summarizes the three evaluation sets. The rest of this section explains how each of them is kept identical for every model, and how we decide whether two models really differ, apart from the random noise.
+Table~\ref{tab:3-the-three-evaluation-sets-and-what-each-} summarizes the three evaluation sets. The rest of this section explains how each of them is kept identical for every model, and how we decide whether two models really differ, apart from the random noise.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{The three evaluation sets and what each is used for.}
-\label{tab:the-three-evaluation-sets-and-what-each-}
+\label{tab:3-the-three-evaluation-sets-and-what-each-}
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.118\linewidth}>{\raggedright\arraybackslash}p{0.186\linewidth}>{\raggedright\arraybackslash}p{0.161\linewidth}>{\raggedright\arraybackslash}p{0.295\linewidth}@{}}
 \toprule
 \textbf{Set} & \textbf{Objects} & \begin{tabular}[b]{@{}l@{}}\textbf{Renders or}\\\textbf{trials per}\\\textbf{object}\end{tabular} & \textbf{Pixels scored} & \textbf{Used for} \\

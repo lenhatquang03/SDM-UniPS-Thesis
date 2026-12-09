@@ -34,8 +34,16 @@ exits 0; `build.sh -f` builds a preview despite lint errors and is never the del
 
 ## 2. Page
 
-- A4, **one-sided**: margins top 2 cm, bottom 2 cm, left 3.5 cm, right 2.5 cm on every page. The
-  text block is therefore 15 cm wide, and that is the width every figure is drawn at.
+- A4, **two-sided** (printed double-sided, author's decision 2026-12-09): margins top 2 cm,
+  bottom 2 cm, inner (binding side) 3.5 cm, outer 2.5 cm. Odd pages of the PDF are right-hand
+  pages (inner margin on the left), even pages left-hand pages (inner margin on the right). The
+  text block is 15 cm wide on both, and that is the width every figure is drawn at.
+- The parity LaTeX mirrors by (the page counter) must equal the physical page parity in the PDF,
+  or a page prints with its margins on the wrong side. So the counter is reset only on odd
+  physical pages: a blank page follows the cover and the inner cover, the acknowledgment starts
+  on page 5, and `\cleardoublepage` precedes `\pagenumbering{roman}` and `\pagenumbering{arabic}`.
+  Pages 1–2 are therefore the cover sheet; a copy printed without them keeps every parity.
+  Inserted blank pages carry no header or number (`emptypage`).
 - Each chapter starts on a new page.
 
 ## 3. Fonts and sizes
@@ -82,11 +90,12 @@ not a heading level, and does not appear in the table of contents.
 
 ## 6. Running head and page numbers
 
-- Body pages: chapter label and title flush left at the top with a thin rule under it; page
-  number at the bottom right. Chapter opening pages: no running head, page number bottom right.
+- Body pages: chapter label and title at the top on the outer side (right on odd pages, left on
+  even pages) with a thin rule under it; page number at the bottom on the outer side. Chapter
+  opening pages: no running head, page number at the bottom on the outer side.
 - Arabic numbers from Chapter 1 to the end.
 - Front matter: no number on the cover pages, acknowledgment, abstract and table of contents;
-  roman numbers (i, ii, ...) at the bottom right from the List of Figures to the List of
+  roman numbers (i, ii, ...) at the bottom on the outer side from the List of Figures to the List of
   Abbreviations, on every page including continuation pages.
 
 ## 7. Front matter order
@@ -228,14 +237,14 @@ acknowledgment), which the T5 fonts render with their diacritics.
 
 ## 14. Departures from the template, and why
 
-Kept from the template: margins, Times 13 pt, one-and-a-half spacing, 6 pt paragraph gap, 15 pt
+Kept from the template: two-sided layout with mirrored margins, Times 13 pt, one-and-a-half spacing, 6 pt paragraph gap, 15 pt
 indent (also after headings), heading formats and indents, chapter title format, table of
 contents format, small captions with bold labels, figure numbering per chapter, IEEE references.
 
 | Template | Now | Why |
 |---|---|---|
-| `twoside` | `oneside` | `twoside` mirrors the 3.5/2.5 cm margins on even pages, so the text block, the running head and the page number jumped sideways at every page turn. If the university requires double-sided printing with mirrored margins, return to `twoside` and use `\fancyhead[LE,RO]`/`\fancyfoot[LE,RO]` |
-| Page number on the inner side in the body (`LO,RE`), right on chapter openings | bottom right everywhere | one position on every page |
+| Running head and page number on the inner side in the body (`LO,RE`), right on chapter openings | outer side everywhere (`LE,RO`) | the outer edge is where a reader looks when turning pages, and one rule for every page |
+| Page counter reset on even pages (abstract, each `\pagenumbering`) | reset only on odd physical pages, blank pages after the covers (section 2) | with `twoside`, a reset on an even page swaps the mirrored margins of every page after it |
 | `\headheight` 10 pt | 16 pt | the running head is 15.6 pt tall; fancyhdr warned on every page |
 | `\usepackage{babel}` (no language → `nil`) | `babel` English | `nil` has no hyphenation patterns: no word was ever hyphenated, so justified lines stretched and long words ran into the margin |
 | Courier typewriter (from `times`) | Inconsolata, scaled 0.9 | Courier is about 20% wider: directory listings and table cells ran past the margin |
@@ -250,11 +259,12 @@ contents format, small captions with bold labels, figure numbering per chapter, 
 
 | Rule (section) | Enforced by | Code / message |
 |---|---|---|
-| One-sided A4, margins, nothing past the margin (2, 4) | `check_build.py` pdf: every word of every page inside 99.2–524.4 pt, every page A4 | `outside the text block` |
+| Two-sided A4, mirrored margins, nothing past the margin (2, 4) | `check_build.py` pdf: every word inside the text block of its physical page (odd 99.2–524.4 pt, even 70.9–496.1 pt), every page A4; this also catches a counter parity that differs from the physical one | `outside the text block` |
 | Fonts: Times, Times math, Inconsolata; Arial in figures (3, 9.2) | `check_build.py` pdf + figures (`pdffonts`) | `not a thesis font`, `figures use Arial only` |
 | No overfull line, no undefined reference/citation, no missing file (4, 8) | `check_build.py` log | `overfull box`, `undefined ...` |
 | Hyphenation, paragraph and equation layout (4) | `main.tex`; `md2tex.py` (equations stay in their paragraph) | tests `Text` |
 | Headings: one chapter title, `##` and `###` only (5) | `lint_drafts.py` | E01 |
+| Length of the abstract and the acknowledgment, one paragraph (7) | `lint_drafts.py` | E14 |
 | Captions: full stop, short form in the lists (7, 9.1, 10) | `lint_drafts.py`; `md2tex.py` | E05, E06, W05; tests `Text` |
 | Every figure and table referred to; references resolve (8) | `lint_drafts.py`; `md2tex.py` warnings | E07, E08 |
 | Figure layout: no text touching anything (9.2) | `style.check_layout` via `style.save`; scripts exit 1 | `[layout] ...` |
@@ -264,7 +274,7 @@ contents format, small captions with bold labels, figure numbering per chapter, 
 | Directory trees, code blocks of at most 72 characters (12) | `md2tex.py`; `lint_drafts.py` | tests `Trees`; E12 |
 | Characters the fonts lack, unbalanced markup, unsupported Markdown (3, 12) | `lint_drafts.py` | E09, E10, E11, E13 |
 | Prose over lists; "object" not "scene"; dashes (4, REVISION_RULES) | `lint_drafts.py` (warnings) | W01, W02, W03 |
-| The tools themselves keep these rules | `test_format_tools.py`, run first by `build.sh` | 20 tests |
+| The tools themselves keep these rules | `test_format_tools.py`, run first by `build.sh` | 24 tests |
 
 `python3 tools/lint_drafts.py --codes` lists every lint code. What no tool can judge, and is
 checked by reading the result: every caption describes and does not interpret; an adapted figure

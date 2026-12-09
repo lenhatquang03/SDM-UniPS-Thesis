@@ -25,6 +25,8 @@ PY="${THESIS_FIG_PY:-$HOME/.conda/envs/thesis-env/bin/python}"   # matplotlib + 
 DATA="${THESIS_FIG_DATA:-$HOME/thesis_fig_data}"
 
 declare -A JOBS=(
+  [introduction]="ch1_introduction.py"   # overview of the models (Figure 1.1)
+  [background]="ch2_background.py $DATA/diligent/DiLiGenT/pmsData"   # DiLiGenT images (Figure 2.1b)
   [datasets]="dataset_examples.py $DATA/samples $DATA/diligent/DiLiGenT/pmsData"
   [diagrams]="sdmunips_diagrams.py $DATA/samples"
   [wtconv]="ch4_wtconv.py $HOME/runs"          # DiLiGenT results of A, B1, B2 (tau 1, lam 1)

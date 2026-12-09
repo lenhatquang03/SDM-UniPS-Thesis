@@ -8,13 +8,13 @@ The previous chapters changed one part of SDM-UniPS after another and judged eac
 \section{All Variants Side by Side}
 \label{sec:all-variants-side-by-side}
 
-The previous chapters compared each new model mainly with the model it was built on, which was Model A for B1 and B1 for all the others. Table~\ref{tab:synthetic-test-mae-of-all-thirteen-runs-} compares all runs with Model A instead, so that it shows what each change brings over the baseline of this thesis. For each of the thirteen runs, the table gives the MAE on the synthetic test split and the paired difference from Model A on DiLiGenT at $K = 4$, 8 and 16, where a negative difference means that the run is more accurate than Model A. Model A itself has a mean MAE of 12.38°, 10.53° and 9.78° on DiLiGenT at the three values of $K$, and the mean MAE of every other run is given in Appendix~\ref{app:per-object}.
+The previous chapters compared each new model mainly with the model it was built on, which was Model A for B1 and B1 for all the others. Table~\ref{tab:8-synthetic-test-mae-of-all-thirteen-runs-} compares all runs with Model A instead, so that it shows what each change brings over the baseline of this thesis. For each of the thirteen runs, the table gives the MAE on the synthetic test split and the paired difference from Model A on DiLiGenT at $K = 4$, 8 and 16, where a negative difference means that the run is more accurate than Model A. Model A itself has a mean MAE of 12.38°, 10.53° and 9.78° on DiLiGenT at the three values of $K$, and the mean MAE of every other run is given in Appendix~\ref{app:per-object}.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Synthetic test MAE (°) of all thirteen runs, and their paired MAE difference (°) from Model A on DiLiGenT at $K = 4$, 8 and 16 $\pm$ one paired standard error over 100 trials, with the lowest value of each column in bold.}
-\label{tab:synthetic-test-mae-of-all-thirteen-runs-}
+\label{tab:8-synthetic-test-mae-of-all-thirteen-runs-}
 \begin{tabular}{@{}lrlll@{}}
 \toprule
 \textbf{Run} & \textbf{Test} & \textbf{$K = 4$} & \textbf{$K = 8$} & \textbf{$K = 16$} \\
@@ -54,13 +54,13 @@ The other runs that gain on the synthetic test split do not keep this gain on Di
 \section{Cost against Gain}
 \label{sec:cost-against-gain}
 
-The gains of Table~\ref{tab:synthetic-test-mae-of-all-thirteen-runs-} do not all come at the same price. Table~\ref{tab:number-of-parameters-of-each-variant-wit} lists what each variant adds to Model A, separately for training and for evaluation, because some of our changes exist only during training and leave the network that is used afterwards as it was. We compare the variants by their parameters and by the work they add, and not by their training times, which are only approximate (see Section~\ref{sec:hardware-settings}).
+The gains of Table~\ref{tab:8-synthetic-test-mae-of-all-thirteen-runs-} do not all come at the same price. Table~\ref{tab:8-number-of-parameters-of-each-variant-wit} lists what each variant adds to Model A, separately for training and for evaluation, because some of our changes exist only during training and leave the network that is used afterwards as it was. We compare the variants by their parameters and by the work they add, and not by their training times, which are only approximate (see Section~\ref{sec:hardware-settings}).
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Number of parameters of each variant, with the increase over Model A, and the work that each variant adds to Model A in training and at evaluation.}
-\label{tab:number-of-parameters-of-each-variant-wit}
+\label{tab:8-number-of-parameters-of-each-variant-wit}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.111\linewidth}>{\raggedright\arraybackslash}p{0.166\linewidth}>{\raggedright\arraybackslash}p{0.457\linewidth}>{\raggedright\arraybackslash}p{0.173\linewidth}@{}}
 \toprule
 \textbf{Variant} & \textbf{Parameters} & \textbf{Added in training} & \begin{tabular}[b]{@{}l@{}}\textbf{Added at}\\\textbf{evaluation}\end{tabular} \\
@@ -115,13 +115,13 @@ All our models are far less accurate on DiLiGenT than the results published for 
 
 Our evaluation does not cause this distance. At an early stage of this work, we ran the weights released with the paper~\cite{ikehata2023code} through our own evaluation, to check that our inference pipeline works as expected. They reached 6.58° at $K = 8$ and 6.08° at $K = 16$, close to the published values. The evaluation used the same 100 trials per $K$ as our runs, and at $K = 16$ the released weights are more accurate than B1 in every one of them. Two details of this check differ from our other evaluations: the pixels were decoded in sets of 10,000 instead of 2048, and $K = 4$ was not run. We also did not record the exact version of our code. Since the check reproduces the published results, however, the distance has to come from the trained models and not from how they are measured. Besides the training itself and our changes to the network (Section~\ref{sec:deviations} and Section~\ref{sec:baseline-correction}), it must come from the training data, which we consider the most important of the three and discuss next.
 
-Table~\ref{tab:training-of-sdm-unips-as-reported-in-the} compares the training of the paper with ours. Only the trained weights were published with the code, and neither the PS-Mix dataset of the paper nor hardware of the same size was available to us, so we trained on other datasets and on a smaller scale.
+Table~\ref{tab:8-training-of-sdm-unips-as-reported-in-the} compares the training of the paper with ours. Only the trained weights were published with the code, and neither the PS-Mix dataset of the paper nor hardware of the same size was available to us, so we trained on other datasets and on a smaller scale.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Training of SDM-UniPS as reported in the paper~\cite{ikehata2023sdmunips} and in this thesis.}
-\label{tab:training-of-sdm-unips-as-reported-in-the}
+\label{tab:8-training-of-sdm-unips-as-reported-in-the}
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.405\linewidth}>{\raggedright\arraybackslash}p{0.408\linewidth}@{}}
 \toprule
 \textbf{} & \textbf{Paper} & \textbf{This thesis} \\

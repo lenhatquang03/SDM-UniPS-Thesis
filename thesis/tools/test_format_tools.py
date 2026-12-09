@@ -14,6 +14,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import check_build  # noqa: E402
 import lint_drafts  # noqa: E402
 import md2tex  # noqa: E402
 
@@ -148,6 +149,20 @@ class Text(unittest.TestCase):
         self.assertIn(r'Appendix~\ref{app:hyperparameters-chap}', tex)
 
 
+class Layout(unittest.TestCase):
+    def test_two_sided_text_block_mirrors_by_physical_page(self):
+        # FORMAT_RULES.md section 2: odd PDF pages are right-hand pages (inner 3.5 cm on the
+        # left), even pages left-hand pages; the block is 15 cm wide on both
+        odd, even = check_build.text_block(1), check_build.text_block(2)
+        self.assertAlmostEqual(odd[0], 99.21, places=1)
+        self.assertAlmostEqual(odd[1], 524.41, places=1)
+        self.assertAlmostEqual(even[0], 70.87, places=1)
+        self.assertAlmostEqual(even[1], 496.06, places=1)
+        self.assertAlmostEqual(odd[1] - odd[0], 15 * check_build.PT_PER_CM, places=1)
+        self.assertEqual(check_build.text_block(7), odd)
+        self.assertEqual(check_build.text_block(10), even)
+
+
 class Lint(unittest.TestCase):
     def lint(self, md, name='3_test.md', floats=None, headings=None):
         d = tempfile.mkdtemp()
@@ -208,6 +223,10 @@ class Lint(unittest.TestCase):
                              'Overview.\n\n## Section\n\nText.\n')
         self.assertNotIn('E01', codes)
         self.assertNotIn('E02', codes)
+
+    def test_table_labels_differ_between_chapters(self):
+        lines = ['Table: Mean MAE on DiLiGenT over 10 objects and 10 trials of one run.']
+        self.assertNotEqual(md2tex.float_labels(lines, '4')[1], md2tex.float_labels(lines, '6')[1])
 
     def test_current_drafts_pass(self):
         import contextlib

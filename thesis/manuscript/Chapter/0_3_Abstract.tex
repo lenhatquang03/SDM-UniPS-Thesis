@@ -1,16 +1,18 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
-
 \begin{center}
     \Large{\textbf{ABSTRACT}}\\
 \end{center}
 \vspace{1cm}
-Sinh viên viết tóm tắt ĐATN của mình trong mục này, với 200 đến 350 từ. Theo trình tự, các nội dung tóm tắt cần có: (i) Giới thiệu vấn đề (tại sao có vấn đề đó, hiện tại được giải quyết chưa, có những hướng tiếp cận nào, các hướng này giải quyết như thế nào, hạn chế là gì), (ii) Hướng tiếp cận sinh viên lựa chọn là gì, vì sao chọn hướng đó, (iii) Tổng quan giải pháp của sinh viên theo hướng tiếp cận đã chọn, và (iv) Đóng góp chính của ĐATN là gì, kết quả đạt được sau cùng là gì. Sinh viên cần viết thành đoạn văn, không được viết ý hoặc gạch đầu dòng.
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
+
+Photometric stereo estimates the surface normals of an object from several images that a fixed camera takes under different lights. Classical methods need to know these lights, but measuring them is not always practical. Universal methods work with unknown lights, but their errors are still large on difficult objects. In this thesis, we look for changes that make SDM-UniPS, a universal neural network, more accurate. We chose it because it already recovers detailed normals and its network is public, so we can change one part at a time and measure the effect. Since its training code was not released, we wrote our own, corrected a part of the network that can stop learning, and trained a baseline. We then changed three parts. First, wavelet convolutions in the backbone filter coarse and fine content separately. Second, Wavelet-Energy Saliency Sampling (WESS) draws more training pixels where the features change quickly. Third, we tested two new decoders: one adds context through deformable attention and carrier tokens, and the other, called the decoupled decoder, no longer lets the drawn pixels attend to each other. We compared thirteen training runs on synthetic objects and on the ten real objects of the DiLiGenT benchmark. With 16 images per object, wavelet convolutions lower the average error of the baseline by 0.24°. Adding WESS to this model raises the error by 0.42°, probably because the drawn pixels attend to each other, so that a different draw also changes their context. Deformable attention and carrier tokens help only with 4 images, but with them WESS no longer raises the average error with 16 images. In the decoupled decoder, WESS with importance weights lowers the error by 0.27° compared with a uniform draw, but the result is only as accurate as the wavelet model. The gains are small, and all our models are less accurate than the published SDM-UniPS, which was trained on much more data. Our main contribution is therefore a controlled comparison of these changes. It suggests that a way of drawing pixels cannot be judged apart from the decoder that uses them.
+
 \begin{flushright}
 \begin{tabular}{@{}c@{}}
 Student\\
 \textit{(Signature and full name)}
 \end{tabular}
 \end{flushright}
-
 \end{document}

@@ -83,4 +83,4 @@ carrier tokens in the context set of the decoupled decoder · drawing by the siz
 
 ## 8. Open points for Chapter 1 and the abstract
 - Chapter 1 states RQ1–RQ4 in the wording of section 3 and must not claim more than sections 3 and 5.
-- The thesis title is still to be revisited (`digests/chapter_7.md`, section 8).
+- The thesis title is settled: see `digests/chapter_1.md`, section 4.

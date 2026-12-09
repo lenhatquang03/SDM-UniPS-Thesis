@@ -76,6 +76,11 @@ Derived from the author's own drafts (Datasets) and their messages. Write like t
    chapter, it does not also restate what that section says (e.g. "trained exactly like B1 (see
    Section 3.3.4): the same pool, seed, schedule, batch ..."). Repeat a detail only where the
    argument at that point needs it. Restating every cited setting reads as machine-written.
+12. **Keep the sentences simple** (author, 2026-12-08, on Section 1.1). One idea per sentence, in words the
+   author would use. No long sentence that compares two methods at once, and no figurative sentence
+   ("The price is a harder problem"): say directly what is harder and why.
+13. **Cite only papers the author would read** (author, 2026-12-08). No citations from distant fields (steel
+   inspection, robot touch sensors) only to show that the topic matters.
 
 ## 3a. Chapter structure (author's review of Chapter 4, 2026-11-29; binding for every chapter)
 1. **Overview and conclusion last.** The overview paragraph at the start of a chapter and the

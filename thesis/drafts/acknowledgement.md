@@ -1,4 +1,3 @@
 # Acknowledgement
 
-> NOTE: 100–150 words.
-
+First, I would like to extend my utmost appreciation to my supervisor, Dr. Ngo Thanh Trung, for his guidance and constructive feedback throughout this thesis. I am also grateful to all the lecturers of the School of Information and Communications Technology at Hanoi University of Science and Technology, under whose class I was privileged to study. Their instruction equipped me with various skills, which have now come to fruition in the form of this thesis. I am grateful to the authors of SDM-UniPS for releasing their network and its trained weights, and to the creators of the datasets that I used for making them available. Without their work, this thesis would not have been possible. Finally, I would like to thank my family and my friends for their endless patience and understanding. They have supported me both financially and emotionally through the ups and downs of my university life.

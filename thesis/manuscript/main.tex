@@ -1,7 +1,7 @@
 % Formatting rules for this document: thesis/FORMAT_RULES.md. Change them there first.
-% oneside, not the template's twoside: twoside mirrors the 3.5/2.5 cm margins on even pages,
-% so the text block jumped sideways from one page to the next.
-\documentclass[a4paper,oneside]{report}
+% twoside, as in the template: printed double-sided, inner (binding) margin 3.5 cm, outer 2.5 cm.
+% The page counter may be reset only on odd physical pages (FORMAT_RULES.md, section 2).
+\documentclass[a4paper,twoside]{report}
 \usepackage{scrextend}
 \changefontsizes{13pt}
 \usepackage[utf8]{vietnam}
@@ -84,11 +84,13 @@
 % ===================================================
 
 
-% Page number bottom right on every numbered page (chapter openings use 'plain', the other
-% pages 'fancy', set at \pagenumbering{arabic}); running head = chapter, flush left.
+% Page number at the bottom on the outer side of every numbered page (chapter openings use
+% 'plain', the other pages 'fancy', set at \pagenumbering{arabic}); running head = chapter,
+% outer side. Blank pages inserted by \cleardoublepage stay empty.
+\usepackage{emptypage}
 \fancypagestyle{plain}{%
 \fancyhf{} % clear all header and footer fields
-\fancyfoot[R]{\thepage}
+\fancyfoot[LE,RO]{\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}}
 
@@ -234,7 +236,9 @@
 \begin{document}
 % \newgeometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
 \subfile{Cover} % Phần bìa
+\cleardoublepage % blank back of the cover: the inner cover is a right-hand page
 \subfile{Cover2} % Phần bìa lót
+\cleardoublepage % blank back of the inner cover
 % \restoregeometry
 
 % ===================================================
@@ -248,16 +252,14 @@
 \pagenumbering{gobble} % Xóa page numbering ở cuối trang
 \subfile{Chapter/0_2_Acknowledgment.tex}
 
-% \pagestyle{empty} % Header và footer rỗng
+% no \pagenumbering here: a reset on this even page would swap the margins (FORMAT_RULES.md, 2)
 \newpage
-\pagenumbering{gobble} % Xóa page numbering ở cuối trang
 \subfile{Chapter/0_3_Abstract.tex}
 
 
 % ===================================================
 % \pagestyle{empty} % Header và footer rỗng
 \newpage
-\pagenumbering{gobble} % Xóa page numbering ở cuối trang
 \renewcommand*\contentsname{TABLE OF CONTENTS}
 \titlecontents{chapter}
     [0.0cm]             % left margin
@@ -319,13 +321,13 @@
 % ===================================================
 
 
-\newpage
+\cleardoublepage % Chapter 1 starts on a right-hand page, and the counter resets on an odd page
 \pagenumbering{arabic}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\leftmark}
-\fancyfoot[R]{\thepage}
+\fancyhead[LE,RO]{\leftmark}
+\fancyfoot[LE,RO]{\thepage}
 
 \chapter{INTRODUCTION}
 \label{chap:introduction}
@@ -404,5 +406,10 @@
 \chapter{DERIVATIONS FOR THE SAMPLING OBJECTIVE}
 \label{app:derivations}
 \subfile{Chapter/Appendix_C_Derivations}
+
+\newpage
+\chapter{DERIVATIONS FOR THE DEAD COARSE BRANCH}
+\label{app:dead-branch}
+\subfile{Chapter/Appendix_D_DeadBranch}
 
 \end{document}

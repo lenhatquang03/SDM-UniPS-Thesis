@@ -41,7 +41,8 @@ Datasets · hdlong-complexv1 and MerlMix · PolarPS · DiLiGenT · From Objects 
 Object Pool and Splits · SDM-UniPS · Pre-processing · Scale-invariant Spatial-light Feature Encoder ·
 Non-local Interaction with Pixel-sampling Transformer · Normal Prediction Head · Implementation
 Details · Training Pipeline · Deviations from the Released Code · Baseline Correction: the Dead
-Coarse Branch · Hardware and Shared Settings · Evaluation Protocol.
+Coarse Branch · Hardware and Shared Settings · Evaluation Protocol. The calculations behind the dead
+coarse branch (ReLU, AdamW, GroupNorm) are in Appendix D (`drafts/appendix_d_dead_branch.md`).
 Do not reuse these as headings in another chapter (labels are made from the text).
 
 ## 5. Figures and tables

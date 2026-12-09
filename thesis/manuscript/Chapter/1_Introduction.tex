@@ -1,63 +1,96 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
+% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.
+% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.
 
-Lưu ý: Mẫu ĐATN này được thiết kế phù hợp với đồ án tốt nghiệp theo hướng nghiên cứu. Mẫu đề tài này là gợi ý tham khảo. Tuỳ từng đề tài, cấu trúc có thể thay đổi ít nhiều. Sinh viên cần tham khảo ý kiến của giáo viên hướng dẫn để đưa ra cấu trúc hợp lý nhất cho đề tài của mình. 
-
-Trước khi viết ĐATN, sinh viên cần đọc kỹ hướng dẫn và quy định chi tiết về cách viết ĐATN trong Phụ lục A. 
-
-Khi đóng quyển ĐATN, sinh viên cần lưu ý tuân thủ hướng dẫn ở phụ lục A.9
-
-SV cần đặc biệt lưu ý cách hành văn. Mỗi đoạn văn không được quá dài và cần có ý tứ rõ ràng, bao gồm duy nhất một ý chính và các ý phân tích bổ trợ để làm rõ hơn ý chính. Các câu văn trong đoạn phải đầy đủ chủ ngữ vị ngữ, cùng hướng đến chủ đề chung. Câu sau phải liên kết với câu trước, đoạn sau liên kết với đoạn trước. Trong văn phong khoa học, sinh viên không được dùng từ trong văn nói, không dùng các từ phóng đại, thái quá, các từ thiếu khách quan, thiên về cảm xúc, về quan điểm cá nhân như “tuyệt vời”, “cực hay”, “cực kỳ hữu ích”, v.v. Các câu văn cần được tối ưu hóa, đảm bảo rất khó để thể thêm hoặc bớt đi được dù chỉ một từ. Cách diễn đạt cần ngắn gọn, súc tích, không dài dòng.
-
-Chương 1 có độ dài từ 3 đến 6 trang với các nội dung sau đây
-
+This chapter introduces the problem that this thesis works on and what we do about it. We first explain the task and why it is useful and difficult. We then describe the existing methods briefly and name three places where SDM-UniPS, the network we start from, could be improved. From these places follow the four questions that the thesis answers. Finally, we list our contributions and give an overview of the remaining chapters.
 
 \section{Problem Statement}
-\label{sec:dvd}
-Phần này sinh viên mô tả bài toán cần giải quyết, lý do tại sao lại chọn bài toán đó, ý nghĩa/tầm quan trọng của bài toán.
+\label{sec:problem-statement}
 
-Tiêu đề của chương này có thể để là ``đặt vấn đề'', hoặc lấy chính tên của bài toán mà sinh viên định giải quyết, ví dụ có thể đặt tiêu đề là ``Bài toán dự đoán …” 
+This thesis deals with estimating the surface normals of an object from photographs. A surface normal is the direction in which the surface faces at a point, and a normal map gives this direction for every pixel of an image. Photometric stereo~\cite{woodham1980photometric} recovers the normal map from several images that a fixed camera takes of the object under different lights. We study its universal form~\cite{ikehata2022unips}, in which nothing is known about the lights: the input is a set of images together with the mask of the object, and the output is the normal map.
 
+Normal maps are useful because they show the small details of a surface. For example, photometric stereo can help to make detailed 3D models of old and valuable objects~\cite{melou2022heritage}.
 
-\section{Background and Problems of Research} 
-\label{sec:giaiphap}
-Sinh viên trước tiên cần trình bày tổng quan các kết quả của các nghiên cứu hiện nay cho bài toán giới thiệu ở phần \ref{sec:dvd}. Sau đấy, sinh viên đưa ra các hạn chế của các giải pháp hiện tại. 
+The original form of photometric stereo needs to know the direction of the light in every image. Measuring the lights is not always practical. One way is to place a white sphere next to the object, but this is difficult if the object is precious or fragile. Another way is a dome with calibrated lights, but a large object does not fit inside it~\cite{melou2022heritage}. A universal method needs neither the sphere nor the dome. The object can stay where it is, and any clear change of light between the images can be used, for example a lamp that is moved by hand.
+
+However, the normals are harder to estimate when the lights are unknown. The brightness of a pixel depends on the normal, the material and the light at the same time, and only the images are given. A dark pixel, for instance, may belong to a part of the surface that faces away from the light, to a cast shadow or to a dark material. Universal methods therefore learn from rendered objects, whose normals are known, how to tell these cases apart. SDM-UniPS~\cite{ikehata2023sdmunips}, one of these methods, already recovers very detailed normal maps, but the problem is not solved. On the benchmark DiLiGenT~\cite{shi2016diligent}, its average error is 5.8° when all 96 images of an object are used~\cite{ikehata2023sdmunips}. The error is only 1.5° for the simplest object, a ball, but 10.2° for the most difficult one. The errors are larger when fewer images are available. In this thesis, we look for changes to SDM-UniPS that make its normals more accurate.
+
+\section{Existing Methods and Possible Improvements}
+\label{sec:existing-methods-and-possible-improvements}
+
+Photometric stereo methods differ in what they know about the lights. Calibrated methods, such as PS-FCN~\cite{chen2018psfcn}, are given the direction of the light in every image, so somebody has to measure it first. Uncalibrated methods, such as SDPS-Net~\cite{chen2019sdpsnet}, estimate the lights themselves, but they assume that every image has a single distant light. Universal methods make no such assumption. The first of them was UniPS~\cite{ikehata2022unips}. SDM-UniPS~\cite{ikehata2023sdmunips} improved on it and reduced the average error on DiLiGenT from 14.7° to 5.8°.
+
+SDM-UniPS consists of an encoder and a decoder. The encoder turns every image into a feature map. It uses a convolutional network, called the backbone, and lets the images exchange information. The decoder then predicts the normals of single pixels. During training, it does not predict all pixels of an object, but 2048 pixels that are drawn at random. These pixels exchange information through attention, so each of them can use what the others have seen. Newer networks, such as LINO-UniPS~\cite{chen2026lino} and GeoUniPS~\cite{tam2026geounips}, reach lower errors with stronger encoders and more training data, but they also decode randomly drawn pixels. Section~\ref{sec:related-works} describes these methods in more detail.
+
+We see three places for improvement in SDM-UniPS. The first is the backbone. Its depthwise convolutions have one small kernel for each channel. The same kernel has to collect information from the neighbourhood of a point and keep the fine changes of brightness. A kernel that averages over its neighbourhood smooths these fine changes away, although the normals depend on them.
+
+The second place is the choice of the training pixels. The 2048 pixels are drawn uniformly, so every pixel of the object has the same chance. If a large part of the object is smooth, most of them fall on regions where neighbouring pixels have almost the same normal. Creases and other small details then receive only a few pixels. These details matter, because in our own experiments the errors are largest on the most curved parts of the objects (see Section~\ref{sec:accuracy-of-b2-by-curvature}).
+
+The third place is the decoder. A drawn pixel reads the feature map only at its own position. Within the decoder, it learns about the rest of the object only from the other drawn pixels. How much it learns therefore depends on where these pixels happen to lie.
+
+There is also a practical problem. The authors of SDM-UniPS released the network, its trained weights and the code to run it, but not the code to train it. Without training code, we cannot change the network and measure whether the change helps.
 
 \section{Research Objectives and Conceptual Framework}
-Trong chương này, sinh viên trước hết trình bày mục tiêu của đồ án là gì, sau đấy sinh viên đề xuất định hướng giải pháp của mình. Tốt nhất là với trình bày từng giải pháp đối với mỗi vấn đề nêu ra trong chương \ref{sec:giaiphap}. 
+\label{sec:research-objectives-and-conceptual-framework}
+
+The aim of this thesis is to make the normals predicted by SDM-UniPS more accurate, and to understand why a change helps or does not help. We wrote our own training code and used it to train a baseline, called Model A. We then changed the three parts of SDM-UniPS named above. All models are trained on the same synthetic objects with the same settings. They are then tested on other synthetic objects, also the same for every model, and on the ten real objects of DiLiGenT. A difference between two models therefore comes from the change between them or from the randomness of training, which we also measured. Figure~\ref{fig:model-overview} shows how the models build on each other.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Figure/fig_model_overview}
+\caption{The main models of this thesis, with what each of them changes and the question and chapter it belongs to.}
+\label{fig:model-overview}
+\end{figure}
+
+The thesis answers four questions, one for each of Chapters 4 to 7.
+
+\textbf{Question 1.} Does replacing the depthwise convolutions in the backbone of SDM-UniPS with wavelet convolutions make the predicted normals more accurate? A wavelet convolution~\cite{finder2024wtconv} first separates the coarse and the fine content of a feature map and then filters each with its own kernels. Collecting information from a larger area should then no longer smooth away the fine changes. The model with this change is called B1, and all later models build on it.
+
+\textbf{Question 2.} Does drawing the training pixels by their wavelet energy, instead of uniformly, make the predicted normals more accurate, and if not, why? The wavelet energy is large where the input changes quickly, for example at a crease. It comes from the wavelet transform that B1 already computes. We call this way of drawing pixels Wavelet-Energy Saliency Sampling (WESS), and the model trained with it B2. WESS is the frequency-aware saliency sampling in the title of this thesis.
+
+\textbf{Question 3.} Does context from the dense feature map, read through deformable attention and carrier tokens, make the predicted normals more accurate, and does it reduce the cost of WESS? Here, the cost of WESS is the accuracy that a model loses when it is trained with WESS instead of a uniform draw. Deformable attention~\cite{xia2022dat} lets a pixel read several points of the feature map around its own position. Carrier tokens~\cite{hatamizadeh2024fastervit} are a small set of vectors that summarize the whole object. The model with both is called Model C.
+
+\textbf{Question 4.} When the drawn pixels no longer attend to each other, does WESS with importance weights beat a uniform draw, and does the gain come from where the energy map places the draw? This question was not planned from the start, but arose from the answer to the second one. In SDM-UniPS, the drawn pixels attend to each other, so a different draw also changes the information that each pixel receives. Our decoupled decoder avoids this with two separate sets of pixels: one gives the information, and the other is used for the loss. Importance weights correct the loss for drawing some pixels more often than others, and WESS with these weights is called WESS-IW. The models with this decoder are Model D, which draws uniformly, and Model D + WESS-IW.
 
 \section{Contributions}
-Trong phần này sinh viên liệt kê cụ thể, ngắn gọn các đóng góp của đồ án. Ví dụ: 
+\label{sec:contributions}
 
-Đồ án này có 3 đóng góp chính như sau:
+This thesis makes five contributions.
 
-\begin{enumerate}
-\item Đồ án đề xuất một phương pháp tiền xử lý dữ liệu nhằm loại bỏ nhiễu và dữ liệu ngoại lai trước khi đưa vào huấn luyện mô hình.
-\item \ldots
-\item \ldots 
-\end{enumerate}
+First, we provide a training pipeline for SDM-UniPS, for which no training code was released, and an evaluation in which all models see the same images and are scored on the same pixels. We used them for the thirteen training runs that this thesis compares.
+
+Second, we found a problem in the released network. A part of it with more than half of all parameters can stop learning without any visible sign. We explain how this happens and correct it with normalization layers.
+
+Third, we show that wavelet convolutions in the backbone make SDM-UniPS slightly more accurate on real objects. With 16 images per object, the average error on DiLiGenT is 0.24° lower than that of Model A. A large part of this gain comes from one object, and there is no gain with 4 images.
+
+Fourth, we propose WESS and show that it does not help in the original decoder: B2 is less accurate than B1, by 0.42° with 16 images. We also looked for the reason. Because the drawn pixels attend to each other, a non-uniform draw shifts the gradients that the network learns from. We measured this shift, and importance weights do not remove it.
+
+Fifth, we propose two decoders that deal with this dependence in different ways. Model C adds information that does not depend on the draw. It is more accurate than B1 with 4 images but less accurate with 8 and 16, and WESS no longer costs accuracy on average with 16 images. The decoupled decoder separates the two sets of pixels. With it, WESS-IW is more accurate than a uniform draw, by 0.42° with 8 images and 0.27° with 16. However, Model D + WESS-IW is only as accurate as B1 with 16 images, so we call it a promising variant and not an established improvement.
+
+These gains are small, and most models were trained only once. All our models are also less accurate than the published SDM-UniPS, which was trained on much more data. The contribution of this thesis is therefore not a new best result, but a controlled comparison that shows which changes help, which do not, and what we could find out about the reasons.
 
 \section{Organization of Thesis}
-Phần còn lại của báo cáo đồ án tốt nghiệp này được tổ chức như sau. 
+\label{sec:organization-of-thesis}
 
-Chương 2 trình bày về v.v. 
+The remainder of this thesis is organized as follows.
 
-Trong Chương 3, em/tôi giới thiệu về v.v.
+Chapter 2 defines the scope of the thesis and introduces the concepts that the later chapters need. It then reviews photometric stereo networks, together with earlier work on wavelets, pixel sampling and attention, and ends with the research gap.
 
-Chú ý: Sinh viên cần viết mô tả thành đoạn văn đầy đủ về nội dung chương. Tuyệt đối không viết ý hay gạch đầu dòng. Chương 1 không cần mô tả trong phần này. 
+Chapter 3 describes what all our models share. It presents the datasets, explains SDM-UniPS step by step, and describes our training pipeline and the correction that leads to Model A. It also explains how we evaluate a model and when we consider a difference between two models to be larger than the noise of training.
 
-Ví dụ tham khảo mô tả chương trong phần bố cục đồ án tốt nghiệp: Chương *** trình bày đóng góp chính của đồ án, đó là một nền tảng ABC cho phép khai phá và tích hợp nhiều nguồn dữ liệu, trong đó mỗi nguồn dữ liệu lại có định dạng đặc thù riêng. Nền tảng ABC được phát triển dựa trên khái niệm DEF, là các module ngữ nghĩa trợ giúp người dùng tìm kiếm, tích hợp và hiển thị trực quan dữ liệu theo mô hình cộng tác và mô hình phân tán.  
+Chapter 4 answers the first question. It explains the wavelet convolution, shows how it fits into the backbone, and compares B1 with Model A.
 
-Chú ý: Trong phần nội dung chính, mỗi chương của đồ án nên có phần Tổng quan và Kết chương. Hai phần này đều có định dạng văn bản “Normal”, sinh viên không cần tạo định dạng riêng, ví dụ như không in đậm/in nghiêng, không đóng khung, v.v... 
+Chapter 5 answers the second question. It describes how WESS turns the wavelet energy into a draw, and checks before training that the energy points at the curved parts of a surface. It then reports the results of B2 and looks for the reason why B2 is less accurate than B1.
 
-Trong phần Tổng quan của chương N, sinh viên nên có sự liên kết với chương N-1 rồi trình bày sơ qua lý do có mặt của chương N và sự cần thiết của chương này trong đồ án. Sau đó giới thiệu những vấn đề sẽ trình bày trong chương này là gì, trong các đề mục lớn nào.
+Chapter 6 answers the third question. It adds deformable attention and carrier tokens to the decoder and trains the resulting Model C with a uniform draw and with WESS.
 
-Ví dụ về phần Tổng quan: Chương 3 đã thảo luận về nguồn gốc ra đời, cơ sở lý thuyết và các nhiệm vụ chính của bài toán tích hợp dữ liệu. Chương 4 này sẽ trình bày chi tiết các công cụ tích hợp dữ liệu theo hướng tiếp cận “mashup”. Với mục đích và phạm vi của đề tài, sáu nhóm công cụ tích hợp dữ liệu chính được trình bày bao gồm: (i) nhóm công cụ ABC trong phần 4.1, (ii) nhóm công cụ DEF trong phần 4.2, nhóm công cụ GHK trong phần 4.3, v.v...
+Chapter 7 answers the fourth question. It introduces the decoupled decoder and compares a uniform draw, WESS-IW, and a control that is as concentrated as WESS-IW but placed at random.
 
-Trong phần Kết chương, sinh viên đưa ra một số kết luận quan trọng của chương. Những vấn đề mở ra trong Tổng quan cần được tóm tắt lại nội dung và cách giải quyết/thực hiện như thế nào. Sinh viên lưu ý không viết Kết chương giống hệt Tổng quan. Sau khi đọc phần Kết chương, người đọc sẽ nắm được sơ bộ nội dung và giải pháp cho các vấn đề đã trình bày trong chương. Trong Kết chương, Sinh viên nên có thêm câu liên kết tới chương tiếp theo.
+Chapter 8 compares all models with each other. It discusses their cost, the difference between synthetic and real objects, the distance to the published results, and the limits of our conclusions.
 
-Ví dụ về phần Kết chương: Chương này đã phân tích chi tiết sáu nhóm công cụ tích hợp dữ liệu. Nhóm công cụ ABC và DEF thích hợp với những bài toán tích hợp dữ liệu phạm vi nhỏ. Trong khi đó, nhóm công cụ GHK lại chứng tỏ thế mạnh của mình với những bài toán cần độ chính xác cao, v.v. Từ kết quả nghiên cứu và phân tích về sáu nhóm công cụ tích hợp dữ liệu này, tôi đã thực hiện phát triển phần mềm tự động bóc tách và tích hợp dữ liệu sử dụng nhóm công cụ GHK. Phần này được trình bày trong chương tiếp theo – Chương 5.
+Chapter 9 summarizes the answers to the four questions and suggests future work. The appendices contain the hyperparameters, the results for each object, and the derivations behind Chapters 3 and 5.
 
-
+In short, this chapter introduced universal photometric stereo, the three parts of SDM-UniPS that we want to improve, and the four questions that we ask about them. Before we turn to our own models, the next chapter explains the concepts they need and shows how they relate to earlier work.
 
 \end{document}

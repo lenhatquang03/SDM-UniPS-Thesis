@@ -39,6 +39,7 @@ CODES = {
     'E11': 'Markdown the converter does not support (images, links, HTML, ####, ---, ***)',
     'E12': 'code block: closed, lines of at most 72 characters (directory trees excepted)',
     'E13': 'display math ($$) not closed',
+    'E14': 'front matter: abstract 200-350 words, acknowledgment 100-150 words, one paragraph',
     'W01': 'list: the template asks for prose, or (i), (ii), (iii) inside a sentence',
     'W02': 'terminology: "object", not "scene", for the training unit',
     'W03': 'spaced hyphen used as a dash: use — (or – for ranges)',
@@ -88,7 +89,7 @@ class Lint:
         with open(self.path, encoding='utf-8') as fh:
             lines = fh.read().split('\n')
         cid = md2tex.chapter_id(self.path)
-        figs, tabs = md2tex.float_labels(lines)
+        figs, tabs = md2tex.float_labels(lines, cid)
         math_letters = set()
         for l in lines:
             if not l.startswith('>'):
@@ -139,7 +140,7 @@ class Lint:
                 title = re.sub(r'<!--.*?-->', '', l[level:]).strip()   # a lint-ok marker is not part of it
                 if level == 1:
                     titles += 1
-                    if title not in md2tex.CHAPTER_LABELS:
+                    if title not in md2tex.CHAPTER_LABELS and os.path.basename(self.path) not in FRONT_WORDS:
                         self.add(n, 'E01', f'chapter title "{title}" is not in md2tex.CHAPTER_LABELS', l)
                 elif level > 3:
                     self.add(n, 'E01', f'heading level {level}: only ##, ### are allowed', l)
@@ -211,7 +212,12 @@ class Lint:
             self.add(math_start, 'E13', 'display equation is never closed')
         if titles != 1:
             self.add(1, 'E01', f'{titles} chapter titles ("# "); exactly one is required')
-        if titles and not overview and any(p for p in prose):
+        front = FRONT_WORDS.get(os.path.basename(self.path))
+        if front:
+            words = sum(len(t.split()) for _, t in prose)
+            if not front[0] <= words <= front[1] or len(prose) != 1:
+                self.add(1, 'E14', f'{words} words in {len(prose)} paragraph(s); {front[0]}-{front[1]} words in one are required')
+        if titles and not overview and not front and any(p for p in prose):
             self.add(1, 'W06', 'no overview paragraph between the chapter title and its first section')
 
         # E08: every own figure/table referred to in the text (outside its caption)
@@ -289,6 +295,10 @@ class Lint:
             self.add(n, 'W02', '"scene": the training unit is an "object"', raw)
         if re.search(r'\w - \w', m):
             self.add(n, 'W03', 'spaced hyphen used as a dash', raw)
+
+
+# word limits of guidelines/Chapter/0_2_Acknowledgment.tex and 0_3_Abstract.tex
+FRONT_WORDS = {'abstract.md': (200, 350), 'acknowledgement.md': (100, 150)}
 
 
 def drafts_with_text():

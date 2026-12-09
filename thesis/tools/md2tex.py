@@ -56,6 +56,7 @@ CHAPTER_LABELS = {
     'Hyperparameters': 'app:hyperparameters-chap',
     'Per-Object DiLiGenT Results': 'app:per-object',
     'Derivations for the Sampling Objective': 'app:derivations',
+    'Derivations for the Dead Coarse Branch': 'app:dead-branch',
 }
 SPECIAL_LABELS = {'From Objects to Training Samples': 'sec:objects-to-samples'}
 
@@ -107,15 +108,16 @@ def fig_label(path):
     return 'fig:' + slug(path.split('/')[-1].rsplit('.', 1)[0].replace('fig_', '', 1))
 
 
-def float_labels(lines):
-    """Figure and table labels of one draft, in order of appearance (table labels de-duplicated)."""
+def float_labels(lines, chapter=None):
+    """Figure and table labels of one draft, in order of appearance. Table labels come from the
+    caption; the chapter keeps similar captions of two chapters apart, a counter those within one."""
     figs, tabs, seen = [], [], set()
     for l in lines:
         m = FIG_LINE.match(l)
         if m:
             figs.append(fig_label(m.group(1)))
         if l.startswith('Table: '):
-            base = 'tab:' + slug(l[7:])[:40]
+            base = 'tab:' + (f'{chapter.lower()}-' if chapter else '') + slug(l[7:])[:40]
             lab, k = base, 2
             while lab in seen:
                 lab, k = f'{base}-{k}', k + 1
@@ -131,7 +133,7 @@ def float_index(folder):
         if not f.endswith('.md') or cid is None:
             continue
         with open(os.path.join(folder, f), encoding='utf-8') as fh:
-            figs, tabs = float_labels(fh.read().split('\n'))
+            figs, tabs = float_labels(fh.read().split('\n'), cid)
         idx.update({('Figure', cid, n): lab for n, lab in enumerate(figs, 1)})
         idx.update({('Table', cid, n): lab for n, lab in enumerate(tabs, 1)})
     return idx
@@ -461,7 +463,7 @@ def convert(md, chapter=None):
     out = [r'\documentclass[../main.tex]{subfiles}', r'\begin{document}',
            '% GENERATED from thesis/drafts by thesis/tools/md2tex.py -- edit the draft, not this file.',
            '% Layout and typography live in main.tex; see thesis/FORMAT_RULES.md.', '']
-    fig_labels, tab_labels = float_labels(lines)
+    fig_labels, tab_labels = float_labels(lines, chapter)
     i, para = 0, []
     state = {'para': False}   # True while the last thing written is a paragraph
 
@@ -614,12 +616,30 @@ def convert(md, chapter=None):
     return tex + '\n\\end{document}\n'
 
 
+# Front matter: the title and the signature block of the template around the converted text.
+FRONT = {
+    'abstract.md': ('ABSTRACT', '\\begin{flushright}\n\\begin{tabular}{@{}c@{}}\nStudent\\\\\n'
+                    '\\textit{(Signature and full name)}\n\\end{tabular}\n\\end{flushright}\n'),
+    'acknowledgement.md': ('ACKNOWLEDGMENT', ''),
+}
+
+
+def front_matter(tex, name):
+    title, end = FRONT[name]
+    head = ('\\begin{document}\n\\begin{center}\n    \\Large{\\textbf{%s}}\\\\\n\\end{center}\n'
+            '\\vspace{1cm}\n' % title)
+    return tex.replace('\\begin{document}\n', head, 1).replace('\\end{document}', end + '\\end{document}')
+
+
 if __name__ == '__main__':
     src, dst = sys.argv[1:3]
     folder = os.path.dirname(os.path.abspath(src))
     INDEX.update(heading_index(folder))
     FLOATS.update(float_index(folder))
-    open(dst, 'w').write(convert(open(src).read(), chapter_id(src)))
+    tex = convert(open(src).read(), chapter_id(src))
+    if os.path.basename(src) in FRONT:
+        tex = front_matter(tex, os.path.basename(src))
+    open(dst, 'w').write(tex)
     for w in dict.fromkeys(WARN):
         print(f'  WARNING {os.path.basename(src)}: {w}')
     print('wrote', dst)
