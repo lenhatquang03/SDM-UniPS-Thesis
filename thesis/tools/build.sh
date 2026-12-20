@@ -3,7 +3,7 @@
 #
 #   thesis/tools/build.sh          check, convert every draft that has text, build, check again
 #   thesis/tools/build.sh 3        same, then also cut out Chapter 3 as its own PDF
-#   thesis/tools/build.sh A        ... appendix A (A-D)
+#   thesis/tools/build.sh A        ... appendix A (A-B; C and D removed in the concise version)
 #   thesis/tools/build.sh -f 3     build even if the drafts fail the lint (work-in-progress preview)
 #   thesis/tools/build.sh -o 3     ... and open the chapter preview and its page sheet on Windows
 #
@@ -53,8 +53,6 @@ declare -A MAP=(
   [9_conclusions.md]=9_Conclusions.tex
   [appendix_a_hyperparameters.md]=Appendix_A_Hyperparameters.tex
   [appendix_b_per_object.md]=Appendix_B_PerObject.tex
-  [appendix_c_derivations.md]=Appendix_C_Derivations.tex
-  [appendix_d_dead_branch.md]=Appendix_D_DeadBranch.tex
 )
 
 has_text() {  # any line that is not a heading, a NOTE, or blank

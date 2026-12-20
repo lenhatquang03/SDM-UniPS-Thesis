@@ -5,6 +5,11 @@ Chapter 4 established, so later chapters refer to it instead of repeating it. Th
 `thesis/drafts/4_b1_wtconv.md` (status: complete, reviewed by the author, 2026-11-29). Chapter 4 is
 also the **model for the structure of Chapters 5–7** (`drafts/REVISION_RULES.md` §3a.2).
 
+**Concise version (2026-12-16):** now 6 pages. Headings left: Motivation: From Depthwise to Wavelet Convolution ·
+Wavelet Convolution · Backbone Integration (cascade levels, parameters, fixed filters) · Training and Comparison Setup
+of B1 · Results of B1 (run-in heads, no sub-sections). One table only: Table 4.1 = v1 Tables 4.2 + 4.3; v1 Table 4.1 is
+a sentence in Backbone Integration. Figures and equations keep their numbers. Sections 4-6 below describe v1.
+
 ## 1. Once-only rule
 Chapter 4 is the only place where the following are described. Later chapters point to them with
 `[[Heading]]` or `Figure 4.N` / `Table 4.N`, and never re-explain them: how a WTConv layer works

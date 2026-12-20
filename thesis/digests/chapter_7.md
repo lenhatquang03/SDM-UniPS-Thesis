@@ -8,6 +8,13 @@ no `> NOTE:` lines). Chapter 7 follows the structure of Chapter 4 (`drafts/REVIS
 §3a.2), with a pre-training check before the setup (precedent: Chapter 5) and a verdict section
 after the Results (precedent: Chapter 6).
 
+
+**Concise version (2026-12-20):** now 9 pages; the sections below describe v1. Headings left: Motivation: Separating
+the Context Set from the Query Set, Decoupled Context and Query Sets (absorbs v1 7.3), Pre-training Check of the
+Decoupled Decoder, Training and Comparison Setup of Model D, Results of Model D (run-in heads), Gain of WESS-IW under
+the Decoupled Decoder (absorbs the checks, scope and conclusion). Figure 7.2 carries the tensor shapes; Figure 7.3 =
+v1 Figure 7.4; Table 7.2 = v1 Tables 7.3 + 7.4; Table 7.3 = v1 Table 7.5; Equation (7.1) only. The overview states
+Question 4.
 ## 1. Once-only rule
 Chapter 7 is the only place where the following are described. Later chapters point to them with
 `[[Heading]]`, `Figure 7.N`, `Table 7.N` or `Equation (7.N)`, and never re-explain them: the

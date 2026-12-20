@@ -102,7 +102,7 @@ and with $m$ independent draws per step both noises are divided by $m$, so the s
 \section{Expected Value of the Bias Statistic}
 \label{sec:expected-value-of-the-bias-statistic}
 
-The bias $D$ of Equation (5.15) is simple to compute but hard to read. This section derives what it estimates. Each sampler gives $R$ independent gradients $g_1, \dots, g_R$ of one step, with mean $\mu$ and covariance $\Sigma$ for the sampler and $\mu_{\mathrm{u}}$ and $\Sigma_{\mathrm{u}}$ for the uniform draw; $\bar{g}$ and $\bar{g}_{\mathrm{u}}$ are the means of the $R$ gradients, and $\delta = \mu - \mu_{\mathrm{u}}$ is the true shift of the expected gradient.
+The bias $D$ of Equation (5.9) is simple to compute but hard to read. This section derives what it estimates. Each sampler gives $R$ independent gradients $g_1, \dots, g_R$ of one step, with mean $\mu$ and covariance $\Sigma$ for the sampler and $\mu_{\mathrm{u}}$ and $\Sigma_{\mathrm{u}}$ for the uniform draw; $\bar{g}$ and $\bar{g}_{\mathrm{u}}$ are the means of the $R$ gradients, and $\delta = \mu - \mu_{\mathrm{u}}$ is the true shift of the expected gradient.
 
 \textbf{Numerator.} The observed gap is the true shift plus two estimation errors, $\bar{g} - \bar{g}_{\mathrm{u}} = \delta + (\bar{g} - \mu) - (\bar{g}_{\mathrm{u}} - \mu_{\mathrm{u}})$. The errors have zero mean and the two samplers are drawn independently, so the cross terms vanish, and since $\mathrm{E}\lVert \bar{g} - \mu \rVert^2 = \mathrm{tr}\,\Sigma / R$,
 \begin{equation}
@@ -111,7 +111,7 @@ The bias $D$ of Equation (5.15) is simple to compute but hard to read. This sect
 
 The term $N_0$ is the noise floor, the part of the numerator that is present even when the two samplers have the same expected gradient.
 
-\textbf{Denominator.} For each coordinate $x$ of the gradient, $\sum_r (x_r - \mu)^2 = \sum_r (x_r - \bar{x})^2 + R\,(\bar{x} - \mu)^2$, whose expectation gives $\mathrm{E}\left[\sum_r (x_r - \bar{x})^2\right] = (R - 1)\,\sigma^2$. Summed over the coordinates, the noise $V$ of Equation (5.14) has $\mathrm{E}[V] = \frac{R - 1}{R}\, \mathrm{tr}\,\Sigma$, and likewise for $V_{\mathrm{u}}$, so the denominator of $D$ has the expectation $\frac{R - 1}{R}\, N_0$.
+\textbf{Denominator.} For each coordinate $x$ of the gradient, $\sum_r (x_r - \mu)^2 = \sum_r (x_r - \bar{x})^2 + R\,(\bar{x} - \mu)^2$, whose expectation gives $\mathrm{E}\left[\sum_r (x_r - \bar{x})^2\right] = (R - 1)\,\sigma^2$. Summed over the coordinates, the noise $V$ of Equation (5.8) has $\mathrm{E}[V] = \frac{R - 1}{R}\, \mathrm{tr}\,\Sigma$, and likewise for $V_{\mathrm{u}}$, so the denominator of $D$ has the expectation $\frac{R - 1}{R}\, N_0$.
 
 **What $D$ estimates.** Dividing Equation (C.12) by this expectation gives
 \begin{equation}

@@ -207,7 +207,7 @@ NUMERIC = re.compile(r'^[+\-−±]?\d[\d,]*(\.\d+)?\s*(%|°)?$')
 LINEWIDTH = 425.2          # pt, 15 cm: A4 minus the 3.5 cm and 2.5 cm margins (main.tex)
 TABLE_PT = 11.86           # \small at the 13 pt base size
 COLSEP = 6.0               # \tabcolsep; the outer edges are removed with @{}
-SAFETY = 4.0               # pt kept free, for kerning the AFM sum does not see
+SAFETY = 6.0               # pt kept free, for kerning the AFM sum does not see (4.0 left Table 6.1 1.7 pt too wide)
 TT_EM = 0.5 * 0.9          # Inconsolata advance width (500/1000) x zi4 scale 0.9
 SPECIAL = {'×': 'multiply', '–': 'endash', '—': 'emdash', '…': 'ellipsis', '·': 'periodcentered',
            '°': 'degree', '±': 'plusminus', '→': None, '≥': None, '≤': None, '²': 'twosuperior'}

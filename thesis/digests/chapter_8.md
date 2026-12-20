@@ -6,6 +6,10 @@ established, so later chapters refer to it instead of repeating it. The text its
 reviewed by the author section by section, 2026-12-07; no `> NOTE:` lines). The chapter must stay
 **under 10 pages** (author, 2026-12-07); it has 9.
 
+
+**Concise version (2026-12-20):** now about 5.6 pages; the sections below describe v1. Same six sections; Table 8.1 and
+Figure 8.1 unchanged; v1 Tables 8.2 (parameters and added work) and 8.3 (paper vs thesis training) are now text in
+Cost against Gain and Distance to the Published Results.
 ## 1. Once-only rule
 Chapter 8 is the only place where the following are discussed. Later chapters point to them with
 `[[Heading]]`, `Figure 8.1` or `Table 8.N`: the comparison of all thirteen runs with Model A, cost

@@ -1,14 +1,14 @@
 # Hyperparameters
 
-This appendix collects the settings of every run in this thesis in one place. Table A.1 gives the training settings that all runs share, Table A.2 the architecture of Model A together with what each later model replaces or adds, Table A.3 what distinguishes each of the thirteen runs, and Table A.4 the evaluation settings. The settings themselves are explained where they are first used, in Chapter 3 for the shared ones and in Chapters 4 to 7 for those of each change, and every table names the section in which a setting is explained; this appendix only gathers them.
+This appendix collects the settings of every run in this thesis in one place. Table A.1 gives the training settings that all runs share, Table A.2 the architecture of Model A together with what each later model replaces or adds, and Table A.3 what distinguishes each of the thirteen runs. The settings themselves are explained where they are first used, in Chapter 3 for the shared ones and in Chapters 4 to 7 for those of each change, and every table names the section that describes the part to which a setting belongs; settings too detailed for the chapters are given only here.
 
 ## Shared Training Settings
 
-Every run was trained with the settings of Table A.1, on an RTX 5090 (see [[Hardware and Shared Settings]]). The loss, the optimizer and the effective batch size are those of the paper, with two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper. Two more settings differ from the paper (Table 8.3): the training data, 3450 objects from hdlong-complexv1, MerlMix and PolarPS instead of the 34,921 scenes of PS-Mix, and the number of images per training sample, 10 instead of 3 to 6. <!-- lint-ok: W02 -->
+Every run was trained with the settings of Table A.1, on an RTX 5090 (see [[Hardware and Shared Settings]]). The loss, the optimizer and the effective batch size are those of the paper, with two departures explained in [[Training Pipeline]]: gradient accumulation in place of a batch of 8 objects, and a WSD schedule in place of the step schedule of the paper. Two more settings differ from the paper ([[Distance to the Published Results]]): the training data, 3450 objects from hdlong-complexv1, MerlMix and PolarPS instead of the 34,921 scenes of PS-Mix, and the number of images per training sample, 10 instead of 3 to 6. <!-- lint-ok: W02 -->
 
-Table: Training settings shared by every run of the thesis, with the section that explains each of them.
+Table: Training settings shared by every run of the thesis, with the section that describes each of them.
 
-| Setting | Value | Explained in |
+| Setting | Value | Described in |
 |---|---|---|
 | Training objects | 3450 (1668 from hdlong-complexv1 and MerlMix, 1782 from PolarPS); pool fingerprint `dca709407e0adb11` | [[Object Pool and Splits]] |
 | Random seed | 42 | [[Hardware and Shared Settings]] |
@@ -32,9 +32,9 @@ Model A is the only run whose schedule was not set in advance. It was launched f
 
 Table A.2 lists the architecture of Model A as described in [[SDM-UniPS]] and, below it, what B1, Model C and the decoupled decoder change. B2 and its variants use the architecture of B1 unchanged, since WESS changes only which pixels are drawn in training.
 
-Table: Architecture settings of Model A and the changes of the later models, with the section that explains each of them.
+Table: Architecture settings of Model A and the changes of the later models, with the section that describes each of them.
 
-| Part | Setting | Explained in |
+| Part | Setting | Described in |
 |---|---|---|
 | Backbone | ConvNeXt-T: stem and 4 stages of 3, 3, 9 and 3 blocks with 96, 192, 384 and 768 channels; $7 \times 7$ depthwise convolutions | [[Scale-invariant Spatial-light Feature Encoder]] |
 | Light-axis communication in the encoder | 0, 2, 3 and 5 Transformer blocks after stages 1 to 4, each as wide as its stage (192, 384 or 768 channels, with a feed-forward layer of the same width), 8 heads | [[Scale-invariant Spatial-light Feature Encoder]] |
@@ -44,8 +44,8 @@ Table: Architecture settings of Model A and the changes of the later models, wit
 | Spatial-axis communication | $L = 2$ Transformer blocks of 384 channels | [[Non-local Interaction with Pixel-sampling Transformer]] |
 | Transformer blocks of the decoder | 8 heads, feed-forward width 1024; attention dropout 0.1 in every Transformer block (training only) | [[Non-local Interaction with Pixel-sampling Transformer]] |
 | Prediction head | MLP $384 \to 192 \to 3$ with a ReLU, followed by L2 normalization | [[Normal Prediction Head]] |
-| Parameters of Model A | 62,759,855 | [[Tensor Shapes in a Stage-1 Layer]] |
-| B1: depthwise convolutions | WTConv with the Haar basis, $5 \times 5$ kernels, 3, 3, 2 and 1 cascade levels in stages 1 to 4; 63,835,535 parameters | [[Wavelet Convolution]]; [[Number of Cascade Levels per Stage]] |
+| Parameters of Model A | 62,759,855 | [[Backbone Integration]] |
+| B1: depthwise convolutions | WTConv with the Haar basis, $5 \times 5$ kernels, 3, 3, 2 and 1 cascade levels in stages 1 to 4; 63,835,535 parameters | [[Wavelet Convolution]]; [[Backbone Integration]] |
 | Model C: deformable pixel attention | reach $s = 4$ GLC cells, $G = 4$ groups of $P = 4$ points, 8 heads of 32 channels, MLP $256 \to 1024 \to 256$ | [[Deformable Pixel Attention]] |
 | Model C: carrier tokens | $8 \times 8$ windows, at most 64 carriers (empty windows dropped), position MLP $2 \to 512 \to 384$, $L = 2$ layers of hierarchical attention; 67,890,845 parameters | [[Carrier Tokens]] |
 | Decoupled decoder | context set of $m_U = 2048$ pixels drawn uniformly without replacement; no new parameters (63,835,535, as B1); training only | [[Decoupled Context and Query Sets]] |
@@ -74,18 +74,4 @@ Table: The thirteen trained runs, with the chapter that reports each of them, it
 | Model D + WESS-IW | 7 | B1 with the decoupled decoder | queries by WESS, $\tau = 1$, $\lambda = 0.25$, with replacement and importance weights |
 | Model D + shuffled WESS-IW | 7 | B1 with the decoupled decoder | as Model D + WESS-IW, with the energy map permuted at every draw and its temperature matched to the ESS of the real map |
 
-Every draw by WESS uses the settings of [[Wavelet-Energy Saliency Sampling]] apart from $\tau$ and $\lambda$: the energy of the raw level-1 sub-bands of the first WTConv layer of stage 1, reduced over the $K$ images by the mean of the top 2, a rim of $q = 2$ cells excluded from the reweighting, and a uniform draw for any object whose interior holds fewer than 256 pixels. Without importance weights, WESS draws without replacement, and the importance weights are those of Equation (5.13), at most $1/\lambda = 4$.
-
-## Evaluation Settings
-
-Table A.4 gives the settings of the three evaluation sets of [[Evaluation Protocol]]. They are the same for every run, and none of them depends on the sampler or the decoder used in training.
-
-Table: Evaluation settings of the validation split, the test split and DiLiGenT.
-
-| Setting | Validation | Test | DiLiGenT |
-|---|---|---|---|
-| Objects | 431 synthetic | 431 synthetic | 10 real |
-| Renders or trials | 1 fixed render per object | 5 fixed renders per object | 10 trials per object and $K$ |
-| Images per object | 10 | 10 | $K = 4$, 8 and 16 of the 96, drawn with the seed 2024 |
-| Pixels scored | 2048 fixed pixels, drawn uniformly outside the network | 2048 fixed pixels, drawn uniformly outside the network | every pixel inside the mask, decoded in sets of 2048 |
-| Used for | selecting the weights of a run, after every epoch | one evaluation of the selected weights, after the last epoch | the main comparison, paired trial by trial, with $\delta = 0.08$° |
+Apart from $\tau$ and $\lambda$, every draw by WESS (see [[Wavelet-Energy Saliency Sampling]]) uses the same settings: the energy of the raw level-1 sub-bands of the first WTConv layer of stage 1, reduced over the $K$ images by the mean of the top 2, a rim of $q = 2$ cells excluded from the reweighting, and a uniform draw for any object whose interior holds fewer than 256 pixels. Without importance weights, WESS draws without replacement, and the importance weights are those of [[Training Objective of B2]], at most $1/\lambda = 4$.

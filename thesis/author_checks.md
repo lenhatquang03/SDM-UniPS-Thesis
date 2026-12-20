@@ -17,3 +17,5 @@ Open items from the guideline audit of 2026-12-09. Tick them off here once done.
 Printing note: the PDF is laid out two-sided (`FORMAT_RULES.md`, section 2). Pages 1-2 are the
 cover and its blank back, pages 3-4 the inner cover and its blank back. Print the whole PDF
 double-sided; a copy printed without pages 1-2 keeps every left/right page correct as well.
+Concise version (2026-12-21): 86 numbered pages from Chapter 1 to Appendix B, 104 PDF pages in all, so the
+spine is thinner than for v1; give the print shop the final PDF page count.

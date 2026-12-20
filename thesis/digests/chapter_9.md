@@ -6,6 +6,8 @@ established, so that Chapter 1 asks exactly the questions that Chapter 9 answers
 2026-12-08; no `> NOTE:` lines). It has about 3.4 pages; the author allows a little more than three,
 preferably under 5.
 
+
+**Concise version (2026-12-21):** now 3 pages (v1 pages 129-136); same sections and answers, reworded; see removed_details.md.
 ## 1. Once-only rule
 Chapter 9 is the only place where the four research questions are answered together and where future
 work is suggested. It introduces no new result, model, term or symbol, and has no figure or table. It

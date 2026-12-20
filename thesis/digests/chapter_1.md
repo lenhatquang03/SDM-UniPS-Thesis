@@ -5,12 +5,14 @@ reviewed once by the author and corrected; the overview, the conclusion, the abs
 acknowledgment are not reviewed yet). **Length: 6 pages, the maximum** of
 `guidelines/Chapter/1_Introduction.tex`; about half of the last page is free.
 
+
+**Concise version (2026-12-21):** now 4 pages; the sections below describe v1. 1.1 lost the light-measuring passage, 1.2 is "Possible Improvements" (no "existing methods" part), 1.4 no longer says WESS does not help; 1.5 mentions only Appendices A and B.
 ## 1. Once-only rule
 Chapter 1 names the problem, the places for improvement and the four questions. It does not repeat the
 review or the scope of Chapter 2, and it contains no result that Chapters 4 to 9 do not report.
 
 ## 2. Headings (do not reuse)
-Problem Statement (1.1) · Existing Methods and Possible Improvements (1.2) · Research Objectives and
+Problem Statement (1.1) · Possible Improvements (1.2; the overview of existing methods was removed on 2026-12-15, it is in Chapter 2) · Research Objectives and
 Conceptual Framework (1.3) · Contributions (1.4) · Organization of Thesis (1.5). The template calls 1.2
 "Background and Problems of Research"; the author had it renamed because it overlaps with the title of
 Chapter 2. Its content still follows the template (current results first, then their limits), and the

@@ -8,6 +8,12 @@ sections reviewed by the author up to "Cost of WESS under the Decoder of Model C
 §3a.2), extended by a section on the decoder × sampler design after the Results (precedent: the
 Diagnosis of Chapter 5).
 
+
+**Concise version (2026-12-20):** now 9 pages (author accepted 9); the sections below describe v1. Headings left: Motivation: Dense Context
+for the Drawn Pixels, Deformable Pixel Attention and Carrier Tokens, Deformable Pixel Attention, Carrier Tokens, Decoder
+Integration (run-in Settings, Evaluation and parameters), Training and Comparison Setup of Model C, Results of Model C
+(run-in heads), Cost of WESS under the Decoder of Model C (with the checks, the scope and the conclusion). Table 6.1 =
+v1 Tables 6.2-6.4 merged; figures and equations keep their numbers. The overview states Question 3.
 ## 1. Once-only rule
 Chapter 6 is the only place where the following are described. Later chapters point to them with
 `[[Heading]]`, `Figure 6.N`, `Table 6.N` or `Equation (6.N)`, and never re-explain them: why the

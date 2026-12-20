@@ -8,6 +8,15 @@ Chapter 5 established, so later chapters refer to it instead of repeating it. Th
 (`drafts/REVISION_RULES.md` §3a.2), extended by a Pre-training Check before the setup and a
 Diagnosis after the Results.
 
+**Concise version (2026-12-16):** now 12 pages; the sections below describe v1. Headings left: Motivation: From Uniform
+to Wavelet-Energy Pixel Sampling, Wavelet-Energy Saliency Sampling, Sampler Integration, Where the Energy Is Taken,
+Pre-training Check of the Energy Map, Shuffled-energy Control, Choice of the Temperature, Training and Comparison Setup
+of B2, Results of B2 (run-in heads), Diagnosis of B2, Accuracy of B2 by Curvature, Training Objective of B2,
+Importance-weighted B2, Gradient Variance and Sample-set Bias.
+Equations: (5.1)-(5.6) as in v1, (5.7) = v1 (5.12) with terms (A) and (B), (5.8) = $V$ (v1 5.14), (5.9) = $D$ (v1 5.15).
+Figures: 5.1, 5.2, 5.3 = per object (v1 5.5), 5.4 = deciles (v1 5.6). Tables: 5.1 places, 5.2 temperature grid (v1 5.3),
+5.3 all results incl. B2-IW (v1 5.4-5.6 + Figure 5.7), 5.4 gradient probe (v1 5.7). No pointers to Appendix C. Appendix C was removed on 2026-12-21; no chapter points to it.
+
 ## 1. Once-only rule
 Chapter 5 (with Appendix C) is the only place where the following are described. Later chapters
 point to them with `[[Heading]]`, `Figure 5.N`, `Table 5.N` or `Equation (5.N)`, and never re-explain

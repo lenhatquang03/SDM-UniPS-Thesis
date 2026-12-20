@@ -4,6 +4,13 @@ Read this before writing any chapter that builds on Chapter 3 (all of Chapters 4
 what Chapter 3 established, so later chapters refer to it instead of repeating it. The text itself
 is `thesis/drafts/3_baseline_framework.md` (status: complete, reviewed by the author, 2026-11-28).
 
+**Concise version (2026-12-15):** now 15 pages. Section 5 below lists the v1 numbers; in the concise version the
+tables are 3.1 datasets, 3.2 objects per dataset and split (new 2026-12-16, recomputed from the run's
+scene_manifest.json), 3.3 stage feature maps with the light-axis block counts (v1 3.4 + 3.5), 3.4 AdamW averages
+(v1 3.6), 3.5 evaluation sets (v1 3.7); figures keep their numbers; Equation (3.1) is the loss (v1 3.4), (3.2) the MAE
+(v1 3.5). Attention is Equation (2.2) (v1 2.3). The directory trees, v1 Tables 3.2/3.3 and v1 Equations (3.1)-(3.3) are
+gone (`removed_details.md`). Appendix D was removed on 2026-12-21, and with it the pointer at the end of the dead-branch paragraph.
+
 ## 1. Once-only rule
 Chapter 3 is the only place where the following are described. Later chapters point to them with
 `[[Heading]]` or `Figure 3.N` / `Table 3.N`, and never re-explain them:

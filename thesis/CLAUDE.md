@@ -17,6 +17,10 @@ by tools; every task that touches the drafts, the manuscript or the figures goes
 - Whenever a rule or constraint is mentioned (to the author or in a file), state its source:
   the file (and the quoted line where useful), e.g. `guidelines/Chapter/2_Literature_review.tex`.
 
+## Concise version (from 2026-12-14)
+- The thesis is being compacted to under 90 pages, better under 80 (references and appendices included). Read `COMPACTING_RULES.md` before
+  editing any draft; it says what must not change and where the full version (v1) is kept.
+
 ## Chapter digests (read before writing a chapter)
 - `digests/chapter_<N>.md` records what a finished chapter established: terms, markers, headings,
   figure/table numbers, numbers, and review decisions. Before writing or revising any chapter, read

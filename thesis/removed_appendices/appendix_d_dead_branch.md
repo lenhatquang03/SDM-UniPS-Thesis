@@ -26,7 +26,7 @@ Suppose that the branch dies after step $t_0$. With $g_t = 0$, Equation (D.2) on
 
 $$m_{t_0 + n} = 0.9^n \, m_{t_0}, \qquad v_{t_0 + n} = 0.999^n \, v_{t_0}.$$
 
-Because, by Equation (D.4), $m$ shrinks much faster than $\sqrt{v}$, the first term of the update in Equation (D.3) disappears within a few dozen steps, and only the weight decay still changes the parameters. The average $v$ records how long the branch has been dead. It falls to $10^{-6}$ of its old value after $\ln(10^{-6}) / \ln(0.999) \approx 13{,}800$ steps, i.e. about 32 epochs of 432 steps. This is why the very small values of the dead branches in Table 3.6, at most $4.4 \times 10^{-10}$ of the median, point to many thousands of steps without a gradient.
+Because, by Equation (D.4), $m$ shrinks much faster than $\sqrt{v}$, the first term of the update in Equation (D.3) disappears within a few dozen steps, and only the weight decay still changes the parameters. The average $v$ records how long the branch has been dead. It falls to $10^{-6}$ of its old value after $\ln(10^{-6}) / \ln(0.999) \approx 13{,}800$ steps, i.e. about 32 epochs of 432 steps. This is why the very small values of the dead branches in Table 3.4, at most $4.4 \times 10^{-10}$ of the median, point to many thousands of steps without a gradient.
 
 ## Update Size after a Revival
 

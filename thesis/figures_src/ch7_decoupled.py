@@ -9,12 +9,12 @@ Usage:  python ch7_decoupled.py RUNS_DIR OUT_DIR
                         U attends to U; each query attends to U and to itself; U never attends to Q.
                         Drawn for 6 pixels in (a), 5 context pixels and 4 queries in (b).
   fig_d_decoder.pdf     Figure 7.2: data journey of one training step through the decoupled
-                        decoder, L = 2, symbols only.
-  fig_d_objects.pdf     Figure 7.3: per-object DiLiGenT MAE difference at K = 16, Model D - B1,
+                        decoder, L = 2, with the real shapes of one training sample.
+  fig_d_objects.pdf     v1 Figure 7.3, removed in the concise version (not generated): per-object DiLiGenT MAE difference at K = 16, Model D - B1,
                         Model D + WESS-IW - B1 (hatched, as B2-IW in Figure 5.7) and B2 (tau 1,
                         lam 1) - B1, +- one paired SE over 10 trials (RUNS_DIR/<run>/diligent_eval/
                         diligent_eval.jsonl; runs modelX, modelZ, modelB2_ctrl_lam1), as Figure 6.4.
-  fig_d_rules.pdf       Figure 7.4: per-object DiLiGenT MAE difference at K = 16 of the two decided
+  fig_d_rules.pdf       Figure 7.3 (v1 7.4): per-object DiLiGenT MAE difference at K = 16 of the two decided
                         comparisons: Model D + WESS-IW - Model D (gain rule) and Model D + WESS-IW -
                         Model D + shuffled WESS-IW (placement rule; run modelZshuf_ess), +- paired SE.
 
@@ -108,37 +108,43 @@ def fig_attention(out):
 
 
 def fig_decoder(out):
-    """Data journey of one training step through the decoupled decoder, L = 2, symbols only."""
-    W, H = 15.0, 5.6
+    """Data journey of one training step through the decoupled decoder, L = 2, with the real
+    shapes of one training sample of K images at 512 x 512 (they replace v1's tensor-shape
+    section, removed in the concise version)."""
+    W, H = 15.0, 6.0
     fig, ax = canvas(W, H)
     panel(ax, 0, 0, W, H, BLUE_BG)
     yt, yb = 3.85, 1.55            # context lane, query lane
-    bh, fh, fw = 1.0, 0.7, 0.8     # module height, feature height, feature width
+    bh, fh, fw = 1.0, 0.7, 0.9     # module height, feature height, feature width
 
     # two draws
     dw = 1.75
-    module(ax, 0.3, yt - bh / 2, dw, bh, 'Uniform draw\n$m_U$ pixels')
-    module(ax, 0.3, yb - bh / 2, dw, bh, 'Sampler $p$\n$m$ pixels')
+    module(ax, 0.3, yt - bh / 2, dw, bh, 'Uniform draw\n$m_U$ = 2048')
+    module(ax, 0.3, yb - bh / 2, dw, bh, 'Sampler $p$\n$m$ = 2048')
     label(ax, 0.3 + dw / 2, yt - bh / 2 - 0.1, 'context set $U$')
     label(ax, 0.3 + dw / 2, yb - bh / 2 - 0.1, 'query set $Q$')
 
     # shared light-axis aggregation (one box spanning both lanes)
-    lx, lw = 2.4, 1.65
-    module(ax, lx, yb - bh / 2, lw, yt - yb + bh, 'Light-axis\naggregation\n(per pixel)')
+    lx, lw = 0.3 + dw + 0.3, 1.65
+    module(ax, lx, yb - bh / 2, lw, yt - yb + bh,
+           'Light-axis\naggregation\n(per pixel)')
+    label(ax, lx + lw / 2, yb - bh / 2 - 0.1, 'input\n(2048, K, 259)\nper set')
     arrow(ax, 0.3 + dw, yt, lx, yt)
     arrow(ax, 0.3 + dw, yb, lx, yb)
 
     # light-axis outputs
     fx = lx + lw + 0.35
     feature(ax, fx, yt - fh / 2, fw, fh, '$U^{(0)}$')
-    feature(ax, fx, yb - fh / 2, fw, fh, '$q_j^{(0)}$')
+    label(ax, fx + fw / 2, yt + fh / 2 + 0.1, '(2048, 384)', va='bottom')
+    feature(ax, fx, yb - fh / 2, fw, fh, '$Q^{(0)}$', shape='(2048, 384)')
     arrow(ax, lx + lw, yt, fx, yt)
     arrow(ax, lx + lw, yb, fx, yb)
 
     # spatial-axis communication, decoupled (marker 3)
     mw = 1.75
-    x1 = fx + fw + 0.45
+    x1 = fx + fw + 0.6
     module(ax, x1, yt - bh / 2, mw, bh, 'Context\nself-attention')
+    label(ax, x1 + mw / 2, yt + bh / 2 + 0.1, '(2048, 2048)', va='bottom')
     module(ax, x1, yb - bh / 2, mw, bh, 'Query\nattention')
     arrow(ax, fx + fw, yt, x1, yt)
     arrow(ax, fx + fw, yb, x1, yb)
@@ -148,29 +154,31 @@ def fig_decoder(out):
     label(ax, xs + 0.1, (yt + yb) / 2, 'same\nweights', ha='left', va='center')
     ux = x1 + mw + 0.4
     feature(ax, ux, yt - fh / 2, fw, fh, '$U^{(1)}$')
-    feature(ax, ux, yb - fh / 2, fw, fh, '$q_j^{(1)}$')
+    label(ax, ux + fw / 2, yt + fh / 2 + 0.1, '(2048, 384)', va='bottom')
+    feature(ax, ux, yb - fh / 2, fw, fh, '$Q^{(1)}$', shape='(2048, 384)')
     arrow(ax, x1 + mw, yt, ux, yt)
     arrow(ax, x1 + mw, yb, ux, yb)
-    x2 = ux + fw + 0.45
+    x2 = ux + fw + 0.4
     module(ax, x2, yb - bh / 2, mw, bh, 'Query\nattention')
     arrow(ax, ux + fw, yb, x2, yb)
     arrow(ax, ux + fw / 2, yt - fh / 2, x2 + 0.3, yb + bh / 2)             # queries read U^(1)
     label(ax, x2 + mw / 2, yt, '$U^{(2)}$\nnot computed', va='center', color=GREY)
-    label(ax, x1 + mw / 2, yb - bh / 2 - 0.1, 'layer 1')
-    label(ax, x2 + mw / 2, yb - bh / 2 - 0.1, 'layer 2')
+    label(ax, x1 + mw / 2, yb - bh / 2 - 0.1, 'layer 1\n(2048, 2049)')
+    label(ax, x2 + mw / 2, yb - bh / 2 - 0.1, 'layer 2\n(2048, 2049)')
     gx0, gx1 = x1 - 0.2, x2 + mw + 0.2
-    gy0, gy1 = yb - bh / 2 - 0.5, yt + bh / 2 + 0.2
+    gy0, gy1 = yb - bh / 2 - 0.85, yt + bh / 2 + 0.55
     group(ax, gx0, gy0, gx1 - gx0, gy1 - gy0, 'Spatial-axis communication, decoupled', n=3)
 
     # head and loss
-    hx = gx1 + 0.4
+    hx = gx1 + 0.25
     hw = 1.35
     module(ax, hx, yb - bh / 2, hw, bh, 'Prediction\nhead')
     arrow(ax, x2 + mw, yb, hx, yb)
-    lsx = hx + hw + 0.35
+    lsx = hx + hw + 0.25
     module(ax, lsx, yb - bh / 2, W - 0.3 - lsx, bh, 'Loss $L_{\\mathrm{D}}$\nweights $w_i$')
     arrow(ax, hx + hw, yb, lsx, yb)
-    label(ax, hx + hw / 2, yb - bh / 2 - 0.1, '$m$ normals')
+    label(ax, hx + hw / 2, yb - bh / 2 - 0.1, '(2048, 3)')
+    label(ax, lsx + (W - 0.3 - lsx) / 2, yb - bh / 2 - 0.1, 'scalar')
 
     style.save(fig, out)
 
@@ -247,7 +255,6 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     fig_attention(os.path.join(out_dir, 'fig_d_attention.pdf'))
     fig_decoder(os.path.join(out_dir, 'fig_d_decoder.pdf'))
-    fig_d_objects(runs, os.path.join(out_dir, 'fig_d_objects.pdf'))
     fig_d_rules(runs, os.path.join(out_dir, 'fig_d_rules.pdf'))
     sys.exit(style.finish())
 

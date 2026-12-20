@@ -6,6 +6,8 @@ the author, 2026-12-08).
 **Length: exactly 10 pages, the maximum** (`guidelines/Chapter/2_Literature_review.tex`). The last page
 has a few free lines; any longer addition needs a cut elsewhere.
 
+
+**Concise version (2026-12-21):** now 8 pages; the sections below describe v1 (removals in removed_details.md). Appendix D, which this digest names, was removed on 2026-12-21; MWCNN [Liu 2018] and Swin [Liu 2021] are no longer cited.
 ## 1. Once-only rule
 Chapter 2 is the only place for the general concepts, the review of earlier work and the research gap.
 Later chapters keep the details they need. Chapter 1 may name the gap in a few sentences, but does not
