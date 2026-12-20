@@ -376,12 +376,12 @@
 % ===================================================
 \newpage
 \renewcommand\bibname{REFERENCE}
-\printbibliography
-\phantomsection\addcontentsline{toc}{chapter}{REFERENCE}
+\printbibliography[heading=bibintoc]
 
+\clearpage
+\phantomsection\addappheadtotoc
 \appendixpage
 \appendix
-\addappheadtotoc
 
 \titleformat{\chapter}[hang]{\centering\bfseries}{ \thechapter.\ }{0pt}{}[]
 \titlespacing*{\chapter}{0pt}{-20pt}{20pt}
